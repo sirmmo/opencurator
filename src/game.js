@@ -15,6 +15,7 @@ import { parseToml, TomlError } from './toml.js';
 import { readParams, applyParams, substitute } from './params.js';
 import { Rules, compile, GlassBoxError } from './glassbox.js';
 import { THEME_KINDS, GOAL_KINDS } from './rules.js';
+import { loadCampaign } from './campaign-game.js';
 
 export class GameError extends Error {
   constructor(errors) {
@@ -66,7 +67,7 @@ async function readDoc(read, params) {
 
 /**
  * Loads a game. `read(name)` returns a file's text (or a promise of it). Returns
- * { world, gb, works, params, warnings }.
+ * { world, gb, works, deck, params, warnings, campaign }.
  */
 export async function loadGame(read, opts = {}) {
   let params = {};
@@ -122,7 +123,14 @@ export async function loadGame(read, opts = {}) {
   if (worksDoc && deck.length < world.draft.needed) {
     throw new GameError([`the works: ${deck.length} in the deck, but a game of ${world.players.max} players needs ${world.draft.needed}`]);
   }
-  return { world, gb, works, deck, params, warnings };
+  // The long campaign, when the game has one: its own GlassBox rules, scripts and texts.
+  let campaign = null;
+  if (doc.campaign) {
+    campaign = await loadCampaign(doc, world, params, read, errors);
+    if (errors.length) throw new GameError(errors);
+    warnings.push(...campaign.warnings);
+  }
+  return { world, gb, works, deck, params, warnings, campaign };
 }
 
 export const tasteMap = (facet, value) => `Taste.${facet}.${value}`;

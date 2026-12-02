@@ -57,6 +57,12 @@ Twenty-nine goal cards, three dealt face up: *An East Asian gallery*, *The Grand
 
 Every tag has a taste map on the twelve regions. At the start, places and cultures are liked where they come from, and the salon at home (Western Europe) has a taste drawn from the seed. Between rounds, the works everyone hung raise their tags' taste at home, the maps decay and diffuse along the routes, and two rules run: the Grand Tour raises antiquity everywhere, and chinoiserie grows wherever Chinese things are already liked. The three tags most in vogue at home are shown all game; those at the end score a point for every work carrying one.
 
+## The campaign, 1750 to 1850
+
+The second mode, chosen on the title page: a museum's century, three years a turn, thirty-four turns. Its tables are in `game/campaign.toml`, its numbers in `params.toml`, its GlassBox rules in `game/campaign.gbx` (the upkeep of works, wings and expeditions; eight movements of taste: the Grand Tour, neoclassicism, chinoiserie, Egyptomania, Romanticism, the Gothic Revival, Orientalism, the Assyrian finds), its history in `game/history.cur` (forty dated events, 1750 to 1848), a museum's fortunes in `game/museum.cur`, and every card's text, historical and fictional, in `game/campaign.json`. Four wings can be built (the East Wing, the Sculpture Court with its top-lit court ×2, the Egyptian Hall, the Picture Gallery) at £1,200, £3,360, £9,408 and £26,342; three rival museums bid against you (the Electoral Cabinets at Dresden, the Hermitage, the Vatican Museums). The rules and the measured balance are on [The campaign](campaign.html).
+
+The page adds the museum (every wing's plan, the storeroom, the building and its prices), an engraved map of the world for expeditions, the saleroom, the ledger, the timeline of dated cards, the news at every turn, and the century's verdict with its epilogue. Every work's card shows its provenance in the game beside its real-world references. The campaign is saved after every command.
+
 ## The page
 
 Plain HTML, CSS and modules, no build. The page shows the engine's state and sends commands:

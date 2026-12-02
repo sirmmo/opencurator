@@ -198,6 +198,10 @@ end
 
 GlassBox's language is documented with [Lilienstern](https://github.com/sirmmo/lilienstern/blob/main/docs/SCRIPTING.md); `[[map]]` tables in `game.toml` can declare more maps or redefine one.
 
+## The campaign
+
+A game may also have a long campaign: `[campaign]` tables (Wunderkammer keeps them in `campaign.toml`, `include`d from `game.toml`), with its own GlassBox scripts and event blocks and a texts file. The quick game ignores them. See [The campaign](campaign.html).
+
 ## Defaults
 
 <!-- defaults -->

@@ -1,0 +1,19 @@
+Wunderkammer, the campaign: 20 campaigns per strategy, random timeline
+
+strategy   standing (p10-p50-p90)   1st  place | quality visitors   rep  money | works cult wings 1st-wing | bought exped lost spoils sold ret | rivals: mean best
+idle          521 (474-520-595)         0%   4.0 |     109   64,872    50  4,291 |    14   10   1.0    - |    0.0   0.0  0.0    0.0  0.0 0.0 |  1,065 1,245
+careful     1,310 (1,052-1,350-1,546)  80%   1.4 |     464  236,084    78  5,742 |    54   19   3.3 1,798 (100%) |   25.8   4.4  0.3    0.0  0.3 0.0 |  1,063 1,209
+collector   1,264 (1,036-1,310-1,472)  50%   1.8 |     502  221,640    67  5,929 |    48   15   3.0 1,809 (100%) |    0.0  13.4  0.9    0.0  0.6 0.0 |  1,073 1,264
+spoiler     1,000 (811-1,020-1,249)    15%   2.7 |     521  154,136    32  2,617 |    47   13   2.7 1,814 (95%) |    2.6  14.0  0.9   31.3 12.2 3.4 |  1,035 1,198
+seller      1,015 (854-1,030-1,168)    10%   2.8 |     421  171,938    49  3,060 |    45   18   2.9 1,804 (100%) |   44.4   0.0  0.0    0.0 18.0 0.0 |  1,096 1,251
+nowings       974 (860-955-1,129)       0%   3.3 |     220  147,556    77 12,245 |    29   16   1.0    - |   10.7   1.1  0.0    0.0  4.5 0.0 |  1,062 1,216
+
+standing, by part (mean): quality + visitors + reputation + breadth + money
+idle       quality 109, visitors 97, reputation 200, breadth 72, money 43
+careful    quality 464, visitors 354, reputation 312, breadth 122, money 57
+collector  quality 502, visitors 332, reputation 267, breadth 103, money 59
+spoiler    quality 521, visitors 231, reputation 127, breadth 96, money 26
+seller     quality 421, visitors 258, reputation 194, breadth 112, money 31
+nowings    quality 220, visitors 221, reputation 306, breadth 104, money 122
+
+(132.3 s)

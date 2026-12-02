@@ -27,15 +27,18 @@ two thousand real works made by 1750.
 - **Pure and seeded.** The state is JSON, all randomness comes from a generator kept in it, each
   player's actions are a command stream, and a save (seed, setup, commands) replays exactly: the
   basis for online play on the Lilienstern room server.
-- **Ready for the long game.** The world's regions are GlassBox places with routes, and the taste for
-  every tag is a GlassBox map on them, moved between rounds: the ground for phase 2's expeditions,
-  visitors and markets (see the [roadmap](https://ingmmo.com/opencurator/roadmap.html)).
+- **The long campaign.** A museum over decades, turn by turn: quality (the same score, plus the
+  works' fame from the data) and the public's taste bring visitors and money; wings cost steeply
+  more each; works are hung, stored, lent, sold or returned; expeditions are GlassBox-style agents
+  crossing the graph of regions with a risk per route, with permission or for spoils; sealed-bid
+  auctions against rival museums; provenance and reputation; history's events and decisions as
+  scripts (`.cur`), real or a randomised timeline. See [the campaign](https://ingmmo.com/opencurator/campaign.html).
 
 ## Layout
 
 | | |
 |---|---|
-| `src/` | the engine: `index.js` (`createEngine`), `engine.js` (draft, commands, taste, standings, replay), `rules.js` (scoring), `game.js` (loading a game folder), `simulate.js`, `glassbox.js` (GlassBox, ported), `toml.js`, `params.js`, `rng.js`, `node.js` and `browser.js` (loaders) |
+| `src/` | the engine: `index.js` (`createEngine`, `createCampaign`), `engine.js` (draft, commands, taste, standings, replay), `rules.js` (scoring), `game.js` (loading a game folder), `campaign.js`, `campaign-game.js`, `script.js` (the campaign, its loading, its event and decision blocks), `simulate.js`, `simulate-campaign.js`, `glassbox.js` (GlassBox, ported), `toml.js`, `params.js`, `rng.js`, `node.js` and `browser.js` (loaders) |
 | `tools/` | `simulate.mjs`, `check.mjs`, `dataset/` (the builder of Wunderkammer's artworks dataset), `glassbox-conformance/` (the crate itself, for the port's tests) |
 | `examples/aquarium/` | an example game with made-up fish, to show the engine is not only about paintings |
 | `docs/` | the documentation site (`node build.mjs`), published by `.github/workflows/pages.yml` |
@@ -73,6 +76,7 @@ Node 22, no build step, no dependencies outside the docs and the dataset builder
 npm test                                       # the engine, the example, GlassBox's port
 node tools/check.mjs examples/aquarium         # load a game folder
 node tools/simulate.mjs ../wunderkammer/game --games 200 --set culture_weight=3
+node tools/simulate.mjs ../wunderkammer/game --campaign --games 20      # the campaign's strategies
 cd tools/glassbox-conformance && cargo run --release -- ../../tests/glassbox/*.scn > ../../tests/glassbox/expected.json
 cd docs && npm ci && node build.mjs            # the site, into _site/
 ```

@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { THEME_KINDS, GOAL_KINDS } from '../src/rules.js';
 import { DEFAULTS } from '../src/game.js';
+import { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from '../src/campaign-game.js';
+import { QUANTITIES } from '../src/script.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -23,6 +25,7 @@ const PAGES = [
   ['configuring', 'Configuring a game'],
   ['scoring', 'Scoring'],
   ['measuring', 'Measuring'],
+  ['campaign', 'The campaign'],
   ['wunderkammer', 'Wunderkammer'],
   ['roadmap', 'Roadmap'],
 ];
@@ -35,6 +38,9 @@ const val = (v) => `<code>${esc(typeof v === 'string' ? `"${v}"` : JSON.stringif
 const GENERATED = {
   themes: () => `<div class="table"><table><thead><tr><th>Kind</th><th>Needs</th><th>A finished room meets it when</th></tr></thead><tbody>\n${Object.entries(THEME_KINDS).map(([k, t]) => `<tr><td><code>${k}</code></td><td>${t.needs.map((n) => `<code>${n}</code>`).join(' ')}</td><td>${code(t.doc)}</td></tr>`).join('\n')}\n</tbody></table></div>`,
   goals: () => `<div class="table"><table><thead><tr><th>Kind</th><th>Needs</th><th>A museum meets it with</th></tr></thead><tbody>\n${Object.entries(GOAL_KINDS).map(([k, t]) => `<tr><td><code>${k}</code></td><td>${t.needs.map((n) => `<code>${n}</code>`).join(' ')}</td><td>${code(t.doc)}</td></tr>`).join('\n')}\n</tbody></table></div>`,
+  'campaign-defaults': () => `<div class="table"><table><thead><tr><th>Table</th><th>Defaults</th></tr></thead><tbody>\n${Object.entries(CAMPAIGN_DEFAULTS).map(([k, d]) => `<tr><td><code>[${k === 'campaign' ? 'campaign' : `campaign.${k}`}]</code></td><td>${Object.entries(d).map(([kk, v]) => `<code>${kk}</code> = ${val(v)}`).join(', ')}</td></tr>`).join('\n')}\n</tbody></table></div>`,
+  'campaign-quantities': () => `<div class="table"><table><thead><tr><th>Quantity</th><th>Reads</th></tr></thead><tbody>\n${Object.entries(QUANTITIES).map(([k, q]) => `<tr><td><code>${k}</code></td><td>${code(q.doc)}${q.museum ? ' (needs <code>scope museum</code>)' : ''}</td></tr>`).join('\n')}\n</tbody></table></div>`,
+  'campaign-units': () => `<div class="table"><table><thead><tr><th>Unit</th><th>Is</th></tr></thead><tbody>\n${UNITS.map(([k, d]) => `<tr><td><code>${k}</code></td><td>${esc(d)}</td></tr>`).join('\n')}\n</tbody></table></div><p>Global resources in every account: ${RESOURCES.map((r) => `<code>${r}</code>`).join(', ')}.</p>`,
   defaults: () => `<div class="table"><table><thead><tr><th>Table</th><th>Defaults</th></tr></thead><tbody>\n${Object.entries(DEFAULTS).map(([k, d]) => `<tr><td><code>[${k}]</code></td><td>${Object.entries(d).map(([kk, v]) => `<code>${kk}</code> = ${val(v)}`).join(', ')}</td></tr>`).join('\n')}\n</tbody></table></div>`,
 };
 for (const f of existsSync(join(here, 'data')) ? readdirSync(join(here, 'data')) : []) {
@@ -84,7 +90,7 @@ for (const [name, title] of PAGES) {
   writeFileSync(join(out, name === 'index' ? 'index.html' : `${name}.html`), page);
 }
 // The generated references are all on some page.
-for (const k of ['themes', 'goals', 'defaults']) if (!used.has(k)) throw new Error(`no page includes <!-- ${k} -->`);
+for (const k of ['themes', 'goals', 'defaults', 'campaign-defaults', 'campaign-quantities', 'campaign-units']) if (!used.has(k)) throw new Error(`no page includes <!-- ${k} -->`);
 
 cpSync(join(here, 'style.css'), join(out, 'style.css'));
 cpSync(join(here, 'fonts'), join(out, 'fonts'), { recursive: true });

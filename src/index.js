@@ -8,11 +8,15 @@
 //   engine.apply(st, { seat: 0, type: 'take', work: st.hands[0][0], cell: 7 });
 //   engine.score(st, 0).total;
 import * as E from './engine.js';
+import * as K from './campaign.js';
 
 export { loadGame, GameError, buildWorld, buildGrid, checkWorks, tasteMap, DEFAULTS } from './game.js';
 export { score, sequencePoints, matches, THEME_KINDS, GOAL_KINDS } from './rules.js';
 export { CommandError, STATE_VERSION, fingerprint, commandsOf, save } from './engine.js';
 export { seedFrom } from './rng.js';
+export { CampaignError, CAMPAIGN_VERSION, planFor, turnYears } from './campaign.js';
+export { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from './campaign-game.js';
+export { QUANTITIES as CAMPAIGN_QUANTITIES, passes } from './script.js';
 export const VERSION = '0.1.0';
 
 /** An engine for a loaded game. Its functions take and change a plain JSON state. */
@@ -39,5 +43,53 @@ export function createEngine(game) {
     save: E.save,
     commandsOf: E.commandsOf,
     fingerprint: E.fingerprint,
+    campaign: game.campaign ? createCampaign(game) : null,
+  };
+}
+
+/**
+ * The long campaign of a game that has one ([campaign] in game.toml): a museum's century, turn by
+ * turn. Its functions take and change a plain JSON state, as the quick game's do.
+ *
+ *   const c = engine.campaign;
+ *   const st = c.newCampaign({ seed: 'museum-1750', players: ['The Museum'], timeline: 'history' });
+ *   c.apply(st, { seat: 0, type: 'hang', work: st.museums[0].store[0], cell: 7 });
+ *   c.apply(st, { seat: 0, type: 'end' });   // the turn resolves when every curator has ended
+ */
+export function createCampaign(game) {
+  const C = K.campaignContext(game);
+  return {
+    context: C, world: C.CW, works: C.works,
+    newCampaign: (opts) => K.newCampaign(C, opts),
+    apply: (st, cmd) => K.apply(C, st, cmd),
+    replay: (setup, log) => K.replay(C, setup, log),
+    load: (saved) => K.replay(C, saved.setup, saved.log),
+    save: K.save,
+    commandsOf: K.commandsOf,
+    fingerprint: E.fingerprint,
+    plan: (st, seat) => K.planFor(C, st.museums[seat].wings),
+    planFor: (n) => K.planFor(C, n),
+    turnYears: (turn) => K.turnYears(C, turn),
+    quality: (st, seat) => K.quality(C, st, seat),
+    fame: (st, id, seat = null) => K.fameOf(C, st, id, seat),
+    value: (st, id, seat = null) => K.valueOf(C, st, id, seat),
+    interest: (st, id, place) => K.interest(C, st, C.works.get(id), place === undefined ? C.W.home : C.W.placeIndex.get(place)),
+    previewHang: (st, seat, work, cell) => K.previewHang(C, st, seat, work, cell),
+    wingPrices: (st, seat) => K.wingPrices(C, st, seat),
+    expeditionPlan: (st, seat, region, mode) => K.expeditionPlan(C, st, seat, region, mode),
+    route: (st, from, to) => K.route(C, st, from, to),
+    stepRisk: (st, a, b) => K.stepRisk(C, st, a, b),
+    lotView: (st, seat, lot, amount) => K.lotView(C, st, seat, lot, amount),
+    loanTerms: (st, seat, id) => K.loanTerms(C, st, seat, id),
+    saleTerms: (st, seat, id) => K.saleTerms(C, st, seat, id),
+    questions: (st, seat) => K.questions(C, st, seat),
+    choose: (st, q) => K.choose(C, st, q),
+    available: (st) => K.available(C, st),
+    assess: (st) => K.assess(C, st),
+    vogue: (st) => K.vogue(C, st),
+    unitMoney: (def) => K.unitMoney(C, def),
+    cardText: (st, card) => K.cardText(C, st, card),
+    epilogue: (st, seat) => K.epilogue(C, st, seat),
+    texts: game.campaign.texts,
   };
 }

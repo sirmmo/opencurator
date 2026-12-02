@@ -3,9 +3,14 @@
 //        [--set name=value ...] [--seed sim] [--json out.json]
 // A table is the seats' strategies joined by +, e.g. planner (solo) or greedy+greedy+goals.
 // Strategies: random, greedy, goals, planner (see src/simulate.js).
+//
+// The long campaign: node tools/simulate.mjs <game folder> --campaign [--games 20]
+//        [--strategies careful,collector,spoiler,seller,idle,nowings] [--timeline history|random]
+// plays solo campaigns of each strategy against the game's computer museums (src/simulate-campaign.js).
 import { writeFileSync } from 'node:fs';
 import { engineFromDir } from '../src/node.js';
 import { simulate, report, STRATEGIES } from '../src/simulate.js';
+import { simulateCampaign, reportCampaign, CAMPAIGN_STRATEGIES } from '../src/simulate-campaign.js';
 
 const args = process.argv.slice(2);
 const dir = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
@@ -13,6 +18,21 @@ if (!dir) { console.error('usage: node tools/simulate.mjs <game folder> [--games
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
 const params = {};
 args.forEach((a, i) => { if (a === '--set') { const [k, ...v] = args[i + 1].split('='); params[k] = v.join('='); } });
+if (args.includes('--campaign')) {
+  const t0 = Date.now();
+  const engine = await engineFromDir(dir, { params });
+  if (!engine.campaign) { console.error(`${engine.world.name} has no campaign`); process.exit(2); }
+  const strategies = opt('strategies', Object.keys(CAMPAIGN_STRATEGIES).join(',')).split(',');
+  for (const s of strategies) if (!CAMPAIGN_STRATEGIES[s]) { console.error(`no campaign strategy ${s}: ${Object.keys(CAMPAIGN_STRATEGIES).join(', ')}`); process.exit(2); }
+  const games = Number(opt('games', 20));
+  const res = simulateCampaign(engine.campaign, { games, strategies, seed: opt('seed', 'sim'), timeline: opt('timeline', 'history') });
+  console.log(`${engine.world.name}, the campaign: ${games} campaigns per strategy, ${opt('timeline', 'history')} timeline${Object.keys(params).length ? `, with ${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}\n`);
+  console.log(reportCampaign(res));
+  console.log(`\n(${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  const json = opt('json', null);
+  if (json) writeFileSync(json, JSON.stringify(res, null, 1));
+  process.exit(0);
+}
 const games = Number(opt('games', 100));
 const tables = opt('tables', 'random,greedy,goals,planner,greedy+greedy,planner+planner+planner,random+greedy+goals+planner').split(',').map((t) => t.split('+'));
 for (const t of tables) for (const s of t) if (!STRATEGIES[s]) { console.error(`no strategy ${s}: ${Object.keys(STRATEGIES).join(', ')}`); process.exit(2); }

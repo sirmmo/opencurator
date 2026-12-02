@@ -1,0 +1,28 @@
+How Wunderkammer's campaign was balanced, with the simulator, solo against the three rivals:
+
+1. First run (tickets 12p a visitor, upkeep £4 a work and £25 a wing, wings £800 x3): every
+   strategy that sold or took spoils ended with no reputation at all, because reputation stopped at
+   0 and then cost nothing more; a museum full of spoils, sold on, came first three times in four.
+   Rivals hoarded money (£10,000 by 1850) and built every wing.
+2. Reputation made to matter: visitors x0.35 at 0 to x1.65 at 100 (x1.00 at 50), four points of
+   standing a point; a work taken as spoils sells for half; every work taken makes its region more
+   dangerous (the Risk map). Strategies taught to buy only what they have room for. The careful
+   and collecting curators then ran away (first in every campaign; £15,000 unspent in 1850).
+3. The late game made dearer: each wing dearer to keep than the last (the k-th wing is k GlassBox
+   units of £40), wings £1,200 x2.8, expeditions £300 + £80 a route and £30 a turn in wages, the
+   risk of every route doubled; three lots a turn, so the market is a path of its own; rivals with a
+   patron's £100 a turn, buying more when rich, building at 1.2 times a wing's price.
+4. Result: four paths within a fifth of each other (careful, collector, spoiler, seller), each first
+   against the rivals in 15% to 60% of campaigns with the real history (10% to 80% with a history
+   of chance); the best rival's standing about the same as the best curator's; idling far behind; never building costs about a fifth of the standing; the first
+   wing comes around 1800, half way through the century, after saving for it.
+
+What the numbers say:
+- Wings are a real decision: the careful curator who never builds ends 280 points behind the one who
+  does, but builds its first wing only around 1800, after decades of saving, and the fourth never.
+- Expeditions pay, at a risk: the collector (two expeditions out, with permission) has the best
+  standing, and loses about one expedition in sixteen, with everything it carried.
+- Spoils tempt, and cost: the spoiler has the best collection (quality 547) but half the reputation,
+  fewer visitors for it, requests to answer and debates to sit through; it comes first in two
+  campaigns of five, and its worst campaigns are the worst of any active path.
+- Nobody runs away: the rivals' best standing (1,190 to 1,294) sits among the curators'.
