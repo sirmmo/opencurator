@@ -1,0 +1,174 @@
+# An example game on OpenCurator, to show the engine is not only about paintings: a public
+# aquarium in twelve tanks, stocked by drafting fish. The fish are made up (fish.json).
+scripts = ["currents.gbx"]
+
+[game]
+id = "aquarium"
+name = "The Aquarium"
+
+[works]
+file = "fish.json"
+
+[museum]
+name = "The Aquarium"
+home = "atlantic"
+
+# The tags a fish carries. Values come from fish.json's vocabulary. `weight` is what a tag two
+# neighbouring tanks share is worth.
+[[facet]]
+id = "water"
+label = "Water"
+weight = $water_weight
+
+[[facet]]
+id = "colour"
+label = "Colour"
+
+[[facet]]
+id = "size"
+label = "Size"
+
+[[facet]]
+id = "place"
+label = "Waters"
+
+[[facet]]
+id = "diet"
+label = "Diet"
+sequence = false
+
+# A derived facet, for goals only: whether a fish comes from the sea.
+[[facet]]
+id = "sea"
+label = "Sea or river"
+from = "place"
+values = [["sea", "The sea"], ["river", "A river"]]
+map = { atlantic = "sea", pacific = "sea", indian = "sea", amazon = "river" }
+
+# The waters, as GlassBox places, and the routes between them.
+[[place]]
+id = "atlantic"
+name = "Atlantic"
+[[place]]
+id = "pacific"
+name = "Pacific"
+[[place]]
+id = "indian"
+name = "Indian Ocean"
+[[place]]
+id = "amazon"
+name = "Amazon"
+
+[[route]]
+from = "atlantic"
+to = "amazon"
+[[route]]
+from = "atlantic"
+to = "indian"
+[[route]]
+from = "indian"
+to = "pacific"
+
+# Twelve tanks in three halls; the round tank in the middle doubles its edges.
+[grid]
+rooms = [
+  "A A B B",
+  "A C C B",
+  "A C C B",
+]
+[[grid.spot]]
+kind = "round-tank"
+name = "The round tank"
+cells = ["1,1"]
+multiplier = 2
+
+[[room]]
+id = "A"
+name = "The west hall"
+[[room]]
+id = "B"
+name = "The east hall"
+[[room]]
+id = "C"
+name = "The reef"
+
+[draft]
+rounds = 3
+hand = 5
+picks = 4
+pass = ["left", "right"]
+solo_hand = 3
+
+[sequence]
+min = 3
+points = [0, 0, 0, 3, 6]
+step = 4
+
+[[theme]]
+id = "one-water"
+name = "One water"
+kind = "same"
+facet = "water"
+per_work = 1
+
+[[theme]]
+id = "rainbow"
+name = "A rainbow"
+kind = "distinct"
+facet = "colour"
+per_work = 2
+
+[goals]
+deal = 2
+
+[[goal]]
+id = "school"
+name = "A school"
+text = "Three small fish side by side in a line."
+kind = "line"
+n = 3
+where = { size = "small" }
+points = 5
+
+[[goal]]
+id = "river-room"
+name = "The river room"
+text = "A hall with three fish from rivers."
+kind = "room"
+n = 3
+where = { sea = "river" }
+points = 5
+
+[[goal]]
+id = "big-four"
+name = "The big four"
+text = "Four large fish anywhere."
+kind = "count"
+n = 4
+where = { size = "large" }
+points = 4
+
+[[goal]]
+id = "predators"
+name = "Predator and prey"
+text = "Two pairs of neighbours: a hunter next to a plankton-eater."
+kind = "pair"
+n = 2
+where = { diet = "hunter" }
+with = { diet = "plankton" }
+points = 4
+
+[swap]
+per_game = 1
+
+[ties]
+order = ["goals", "rooms", "sequences", "adjacency", "swaps", "seat"]
+
+[solo]
+target = $solo_target
+ranks = [[0, "A fish tank"], [110, "An aquarium"], [140, "A great aquarium"], [170, "A wonder of the seas"]]
+
+[fashion]
+top = 2
+points = 1
+

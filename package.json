@@ -1,0 +1,14 @@
+{
+  "name": "opencurator",
+  "version": "0.1.0",
+  "description": "An engine for museum-building games: rounds, a draft, and a floor plan of rooms where artworks' tags combine. Configured with GlassBox; measured with a simulator.",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "repository": "github:sirmmo/opencurator",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node tools/check.mjs examples/aquarium",
+    "simulate": "node tools/simulate.mjs"
+  }
+}

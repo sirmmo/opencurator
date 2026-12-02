@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="OpenCurator: an engine for museum-building games. Rounds, a draft, a floor plan of rooms where artworks' tags combine; configured with GlassBox, measured with a simulator.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' fill='%23f3ead4' stroke='%232a1a12' stroke-width='2'/%3E%3Cpath d='M2 16h28M16 2v28' stroke='%232a1a12' stroke-width='2'/%3E%3Crect x='6' y='6' width='6' height='6' fill='%237c1f28'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="{{page}}">
+<header class="masthead">
+  <div class="ears">
+    <span>An engine for museum-building games</span>
+    <span>Version {{version}} · GPL-3.0-or-later</span>
+  </div>
+  <a class="title" href="./">OpenCurator</a>
+  <div class="dateline">
+    <span>Drafted</span><span>Hung</span><span>Configured</span><span>Measured</span>
+  </div>
+  <nav class="sections" aria-label="Pages">
+    {{nav}}
+    <a class="gh" href="{{repo}}">GitHub</a>
+  </nav>
+</header>
+
+<div class="layout">
+  <aside class="toc" aria-label="On this page">
+    <details open>
+      <summary>On this page</summary>
+      {{contents}}
+    </details>
+  </aside>
+  <main>
+    {{content}}
+    <p class="next-page">{{next}}</p>
+    <footer>
+      <a href="{{repo}}">sirmmo/opencurator</a> · GPL-3.0-or-later · the flagship game:
+      <a href="https://ingmmo.com/wunderkammer/">Wunderkammer</a> · built by <code>docs/build.mjs</code> from <code>docs/pages/</code>
+    </footer>
+  </main>
+</div>
+
+<script>
+  // Mark the section being read; on a phone, close the contents after a jump.
+  const links = [...document.querySelectorAll('.toc a')];
+  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('here', a === byId.get(e.target.id)));
+  }, { rootMargin: '0px 0px -75% 0px' });
+  document.querySelectorAll('main h2[id], main h3[id]').forEach((h) => seen.observe(h));
+  const toc = document.querySelector('.toc details');
+  const narrow = matchMedia('(max-width: 960px)');
+  if (narrow.matches) toc.open = false;
+  toc.querySelector('summary').addEventListener('click', (e) => { if (!narrow.matches) e.preventDefault(); });
+  links.forEach((a) => a.addEventListener('click', () => { if (narrow.matches) toc.open = false; }));
+  if (!links.length) document.querySelector('.toc').hidden = true;
+</script>
+</body>
+</html>

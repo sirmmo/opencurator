@@ -1,0 +1,8 @@
+# GlassBox on the waters (places): taste for each tag is a map. Between rounds the maps decay and
+# diffuse along the routes, then these rules run on every place.
+
+# A warm current: blue fish come into fashion wherever they are not yet the rage.
+mapRule warm-current
+  test map Taste.colour.blue less 2
+  map Taste.colour.blue out $warm_current
+end

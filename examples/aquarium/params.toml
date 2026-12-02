@@ -1,0 +1,4 @@
+# The aquarium's numbers, used as $name in game.toml and the scripts.
+water_weight = 2
+solo_target = 140
+warm_current = 0.2
