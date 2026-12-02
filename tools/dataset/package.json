@@ -1,0 +1,16 @@
+{
+  "name": "opencurator-dataset",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Builds the artworks dataset (CC0 metadata, public-domain images) for OpenCurator games.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs",
+    "test": "node --test mapping.test.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.33.5"
+  }
+}

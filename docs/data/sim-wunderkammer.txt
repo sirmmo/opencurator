@@ -1,0 +1,68 @@
+Wunderkammer: 200 games per table
+
+== Solo: random (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  random    60.5  14.5   44   59   80    26.6  44%   4.0   7%  15.0  25%   7.6  13%   7.2  12%   target 185: 0%
+goals met: many-hands 74%, every-matter 71%, grand-tour 67%, east-meets-west 46%, new-world 32%, africa 30%, walk-through-time 29%, armoury 21%, silk-road 21%, antique-room 18%, coin-cabinet 17%, learning 15%, print-room 13%, golden-age 10%, classical-ideal 9%, treasury 7%, rotunda-sculpture 6%, chapel 5%, naturalia 5%, porcelain-room 5%, levant 5%, music-room 4%, vanitas 4%, east-asian-gallery 0%, metamorphoses 0%, painting-every-room 0%, portrait-corridor 0%, prospects 0%, royal-gallery 0%
+rooms finished on a theme: 73%; themes per museum: wonders 2.43, world 1.19, one-age 0.03, through-the-ages 0.02
+sequences per museum by length: 3: 1.63, 4: 0.15, 5: 0.01; by facet: era 0.73, subject 0.29, place 0.27, type 0.25, material 0.20, culture 0.04
+shared tags on edges per museum: era 5.8, subject 3.7, place 3.4, type 3.2, material 2.8, culture 1.4
+
+== Solo: greedy (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  greedy   171.8  25.6  141  168  202    78.3  46%  42.0  24%  26.8  16%  13.3   8%  11.4   7%   target 185: 30%
+goals met: grand-tour 75%, levant 60%, walk-through-time 56%, east-meets-west 54%, chapel 45%, naturalia 45%, print-room 44%, antique-room 44%, silk-road 40%, every-matter 39%, armoury 36%, vanitas 36%, learning 33%, golden-age 29%, africa 26%, many-hands 25%, royal-gallery 24%, east-asian-gallery 22%, porcelain-room 21%, new-world 19%, metamorphoses 18%, music-room 14%, painting-every-room 14%, prospects 9%, coin-cabinet 6%, classical-ideal 0%, portrait-corridor 0%, rotunda-sculpture 0%, treasury 0%
+rooms finished on a theme: 71%; themes per museum: wonders 1.02, world 0.75, one-age 0.60, one-land 0.42, one-kind 0.34, through-the-ages 0.17, school 0.09, one-material 0.09, one-subject 0.08
+sequences per museum by length: 3: 7.72, 4: 3.66, 5: 1.03; by facet: era 3.08, place 2.46, type 2.19, material 1.83, subject 1.70, culture 1.17
+shared tags on edges per museum: era 13.0, place 10.5, type 9.4, material 8.3, subject 8.2, culture 6.5
+
+== Solo: goals (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  goals    181.1  26.3  148  181  213    74.4  41%  38.2  21%  25.2  14%  33.1  18%  10.2   6%   target 185: 44%
+goals met: east-meets-west 95%, naturalia 91%, silk-road 90%, africa 88%, porcelain-room 85%, vanitas 82%, rotunda-sculpture 82%, grand-tour 78%, coin-cabinet 77%, learning 75%, treasury 75%, armoury 73%, walk-through-time 73%, chapel 72%, levant 72%, golden-age 68%, royal-gallery 67%, every-matter 65%, print-room 61%, music-room 61%, new-world 60%, prospects 60%, classical-ideal 53%, antique-room 53%, east-asian-gallery 52%, painting-every-room 47%, metamorphoses 44%, many-hands 44%, portrait-corridor 19%
+rooms finished on a theme: 72%; themes per museum: wonders 1.10, world 1.02, one-age 0.47, one-kind 0.31, one-land 0.27, through-the-ages 0.20, one-material 0.09, one-subject 0.07, school 0.07
+sequences per museum by length: 3: 7.56, 4: 3.39, 5: 0.77; by facet: era 2.98, type 2.11, place 2.00, subject 1.97, material 1.66, culture 1.01
+shared tags on edges per museum: era 12.1, type 9.3, place 9.2, subject 8.9, material 7.8, culture 6.0
+
+== Solo: planner (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  planner  194.7  24.1  164  196  222    76.7  39%  35.8  18%  41.1  21%  31.3  16%   9.8   5%   target 185: 67%
+goals met: grand-tour 100%, print-room 90%, east-meets-west 87%, antique-room 86%, new-world 86%, levant 85%, chapel 77%, vanitas 76%, learning 75%, treasury 74%, east-asian-gallery 74%, africa 72%, naturalia 71%, golden-age 71%, silk-road 71%, walk-through-time 71%, rotunda-sculpture 68%, porcelain-room 62%, armoury 59%, coin-cabinet 58%, classical-ideal 56%, royal-gallery 52%, many-hands 47%, every-matter 43%, prospects 43%, music-room 41%, metamorphoses 37%, painting-every-room 22%, portrait-corridor 18%
+rooms finished on a theme: 83%; themes per museum: through-the-ages 0.78, wonders 0.68, world 0.61, one-land 0.58, one-kind 0.53, one-age 0.43, school 0.22, one-material 0.19, one-subject 0.12
+sequences per museum by length: 3: 7.12, 4: 3.16, 5: 0.72; by facet: era 2.62, type 2.02, subject 1.92, place 1.88, material 1.68, culture 0.91
+shared tags on edges per museum: era 11.6, subject 10.0, place 9.8, type 9.7, material 8.2, culture 6.1
+
+== 2 players: greedy vs greedy (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  greedy   159.4  23.4  131  159  190    73.4  46%  38.6  24%  24.4  15%  13.4   8%   9.6   6%   51%
+   2  greedy   157.7  23.3  131  157  186    72.4  46%  36.1  23%  25.0  16%  15.3  10%   8.8   6%   50%
+ties on points: 1%
+goals met: grand-tour 79%, east-meets-west 61%, chapel 55%, print-room 48%, every-matter 46%, walk-through-time 45%, silk-road 44%, levant 36%, many-hands 32%, antique-room 32%, porcelain-room 31%, armoury 29%, africa 29%, royal-gallery 28%, vanitas 27%, learning 26%, naturalia 25%, new-world 25%, treasury 23%, classical-ideal 21%, golden-age 20%, east-asian-gallery 19%, coin-cabinet 19%, metamorphoses 16%, painting-every-room 14%, music-room 13%, rotunda-sculpture 11%, prospects 10%, portrait-corridor 5%
+rooms finished on a theme: 73%; themes per museum: wonders 1.23, world 1.03, one-age 0.48, one-land 0.25, one-kind 0.24, through-the-ages 0.21, one-material 0.07, school 0.07, one-subject 0.06
+sequences per museum by length: 3: 6.99, 4: 3.38, 5: 0.81; by facet: era 2.92, type 1.99, place 1.91, subject 1.74, material 1.67, culture 0.96
+shared tags on edges per museum: era 12.4, type 9.1, place 8.9, subject 8.4, material 7.8, culture 5.8
+
+== 3 players: planner vs planner vs planner (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  planner  183.1  23.4  153  182  214    76.1  42%  34.5  19%  40.1  22%  22.0  12%  10.4   6%   36%
+   2  planner  184.2  23.2  157  181  216    76.2  41%  34.8  19%  40.5  22%  22.6  12%  10.1   5%   33%
+   3  planner  183.4  24.3  152  182  218    75.7  41%  35.2  19%  40.0  22%  21.6  12%  10.8   6%   32%
+ties on points: 2%
+goals met: grand-tour 91%, east-meets-west 84%, silk-road 75%, chapel 71%, levant 69%, print-room 68%, africa 65%, walk-through-time 65%, antique-room 60%, every-matter 58%, royal-gallery 49%, rotunda-sculpture 47%, vanitas 46%, learning 46%, porcelain-room 46%, naturalia 44%, new-world 42%, east-asian-gallery 41%, golden-age 39%, armoury 39%, treasury 38%, classical-ideal 38%, coin-cabinet 36%, many-hands 35%, metamorphoses 27%, music-room 21%, prospects 11%, painting-every-room 10%, portrait-corridor 10%
+rooms finished on a theme: 84%; themes per museum: wonders 0.81, through-the-ages 0.65, world 0.59, one-age 0.55, one-land 0.54, one-kind 0.53, school 0.26, one-material 0.15, one-subject 0.13
+sequences per museum by length: 3: 6.77, 4: 3.24, 5: 0.64; by facet: era 2.66, type 1.88, place 1.86, subject 1.85, material 1.49, culture 0.92
+shared tags on edges per museum: era 12.0, place 9.6, subject 9.6, type 9.4, material 7.9, culture 6.3
+
+== 4 players: random vs greedy vs goals vs planner (200 games)
+seat  strategy  mean   sd    p10  p50  p90   adjacency sequences rooms goals fashion   wins
+   1  random    64.1  15.3   45   63   85    26.7  42%   4.8   7%  15.4  24%   7.5  12%   9.7  15%   0%
+   2  greedy   173.9  25.5  140  172  206    79.8  46%  43.3  25%  27.7  16%   9.3   5%  13.9   8%   19%
+   3  goals    181.6  25.8  149  182  212    74.7  41%  39.0  21%  25.6  14%  30.1  17%  12.4   7%   28%
+   4  planner  194.3  21.8  169  193  223    77.3  40%  35.9  18%  40.9  21%  28.3  15%  11.9   6%   53%
+ties on points: 1%
+goals met: grand-tour 78%, east-meets-west 74%, silk-road 61%, many-hands 55%, africa 52%, print-room 50%, walk-through-time 50%, chapel 48%, levant 48%, every-matter 47%, royal-gallery 45%, vanitas 40%, treasury 40%, naturalia 40%, antique-room 39%, learning 39%, new-world 37%, armoury 34%, rotunda-sculpture 31%, coin-cabinet 30%, classical-ideal 29%, porcelain-room 28%, metamorphoses 26%, golden-age 26%, east-asian-gallery 26%, music-room 16%, portrait-corridor 12%, prospects 10%, painting-every-room 8%
+rooms finished on a theme: 75%; themes per museum: wonders 1.32, world 0.84, one-age 0.43, one-kind 0.32, through-the-ages 0.28, one-land 0.27, one-material 0.11, school 0.11, one-subject 0.07
+sequences per museum by length: 3: 5.92, 4: 2.74, 5: 0.65; by facet: era 2.36, type 1.70, place 1.58, subject 1.48, material 1.39, culture 0.80
+shared tags on edges per museum: era 10.6, type 8.1, place 8.0, subject 7.8, material 7.1, culture 5.1
+
+(109.4 s)

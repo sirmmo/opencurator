@@ -5,7 +5,7 @@ where the works' tags combine. Everything in it is configured, and everything is
 
 Documentation: https://ingmmo.com/opencurator/ · The flagship game: [Wunderkammer](https://ingmmo.com/wunderkammer/)
 ([sirmmo/wunderkammer](https://github.com/sirmmo/wunderkammer)), a cabinet of curiosities in the 1740s, with
-about three thousand real works made by 1750.
+two thousand real works made by 1750.
 
 ## What it is
 
@@ -56,7 +56,7 @@ A game copies the engine in: Wunderkammer keeps it in `vendor/opencurator/`, wit
 
 ## The artworks dataset
 
-`tools/dataset/` builds Wunderkammer's dataset: about three thousand works made by 1750, from
+`tools/dataset/` builds Wunderkammer's dataset: two thousand works made by 1750 (and can grow it incrementally), from
 sources whose data is CC0 and whose images are in the public domain (The Met's Open Access API,
 the Art Institute of Chicago's API, Wikidata with Wikimedia Commons, and the Rijksmuseum's keyless
 data services), normalised into a small fixed vocabulary of six facets, balanced across kinds,

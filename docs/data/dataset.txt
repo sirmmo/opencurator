@@ -1,0 +1,95 @@
+OpenCurator artworks dataset, built 2026-12-02
+2000 works; 885 with a known maker
+sources: aic 534, met 1119, rijksmuseum 46, wikidata 301
+images: 2000 WebP files, 24.7 MB, average 12.7 KB
+artworks.json: 2.07 MB; raw records: 4.1 MB
+references: qid 1146, accession 1960, museum_url 139, maker_qid 578, maker_ulan 494, maker_viaf 533
+
+type:
+  painting               286  Painting
+  sculpture              300  Sculpture
+  drawing                106  Drawing & print
+  textile                126  Textile
+  ceramic                300  Ceramics & glass
+  metalwork              162  Metalwork & jewellery
+  coin                   118  Coin & medal
+  book                   273  Manuscript & book
+  instrument              61  Musical instrument
+  naturalia               35  Natural specimen
+  scientific              77  Scientific object
+  arms                   156  Arms & armour
+
+culture:
+  dutch                   80  Dutch
+  flemish                 78  Flemish
+  italian                 91  Italian
+  french                 122  French
+  german                 157  German & Central European
+  spanish                 83  Spanish & Portuguese
+  british                 61  British
+  byzantine               93  Byzantine & Orthodox
+  greek                   80  Greek
+  roman                   85  Roman & Etruscan
+  egyptian                85  Egyptian
+  near-eastern            87  Ancient Near Eastern
+  islamic                 95  Islamic (Arab lands)
+  persian                 98  Persian
+  ottoman                 82  Ottoman
+  indian                  98  Indian & Mughal
+  chinese                 94  Chinese
+  japanese                90  Japanese
+  korean                  58  Korean
+  southeast-asian         70  Southeast Asian
+  african                 61  Benin & African
+  mesoamerican            70  Aztec & Maya
+  andean                  82  Andean
+
+era:
+  antiquity              344  Antiquity
+  late-antiquity         141  Late Antiquity
+  middle-ages            419  Middle Ages
+  renaissance            458  Renaissance
+  baroque                437  Baroque
+  early-18th             201  18th century
+
+place:
+  western-europe         300  Western Europe
+  central-europe         205  Central & Northern Europe
+  southern-europe        300  Southern Europe
+  near-east              280  Near East & Anatolia
+  persia                 145  Persia & Central Asia
+  south-asia              98  South Asia
+  southeast-asia          70  Southeast Asia
+  east-asia              242  East Asia
+  north-africa           131  Egypt & North Africa
+  sub-saharan-africa      61  Sub-Saharan Africa
+  mesoamerica             81  Mexico & Central America
+  south-america           87  South America
+
+subject:
+  portrait               121  Portrait
+  landscape              105  Landscape
+  myth                   140  Myth & legend
+  religion               392  Religion
+  everyday               194  Everyday life
+  nature                 255  Nature
+  power                  320  Power & war
+  still-life              71  Still life
+  ornament               186  Ornament
+  learning               216  Learning
+
+material:
+  paint                  262  Paint
+  paper                  281  Paper & ink
+  parchment               96  Parchment
+  stone                  115  Stone & jade
+  bronze                 193  Bronze & copper
+  gold                    99  Gold
+  silver                 108  Silver
+  iron                   115  Iron & steel
+  wood                    65  Wood & lacquer
+  clay                   308  Clay & porcelain
+  glass                   93  Glass & enamel
+  cloth                  141  Silk & cloth
+  ivory                   64  Ivory & bone
+  natural                 60  Shell, horn & coral

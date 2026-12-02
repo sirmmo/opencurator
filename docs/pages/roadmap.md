@@ -7,7 +7,7 @@ OpenCurator is built in three phases. The first, this one, is a short game of dr
 - Rounds and a draft, solo against a target or two to four players on one device.
 - A floor plan with rooms, walls and special places; edges, sequences, room themes, goal cards and fashion; every point broken down.
 - A pure, seeded state and a command stream per player; saves that replay exactly.
-- The simulator and its strategies; the documentation; Wunderkammer, with about three thousand real works made by 1750.
+- The simulator and its strategies; the documentation; Wunderkammer, with two thousand real works made by 1750.
 - GlassBox in place: the world's regions as places with routes, a taste map per tag, rules that move taste between rounds.
 
 ## Phase 2: the long campaign, 1750 to 1850

@@ -1,0 +1,71 @@
+# Wunderkammer
+
+The flagship game: a cabinet of curiosities becoming a museum, in the 1740s. Play it at [ingmmo.com/wunderkammer](https://ingmmo.com/wunderkammer/); its source is [sirmmo/wunderkammer](https://github.com/sirmmo/wunderkammer).
+
+## The setting
+
+In the middle of the eighteenth century the collections of princes and scholars, the *Wunderkammern* and *Kunstkammern* that mixed paintings with coins, shells, instruments and things from the far side of the world, were turning into public museums: the British Museum was founded in 1753 and opened in 1759; the Uffizi opened to the public in 1769, the Louvre in 1793. Wunderkammer is the moment before: you are arranging a cabinet, and every work in it was made by 1750.
+
+The look is the period's: laid paper and iron-gall ink, claret and verdigris, gilt frames on the plan and on every card, the floor plan drawn as an architect would, a velvet curtain between curators, and the Fell types (IM Fell English, English SC and DW Pica, by Igino Marini, after the types Bishop John Fell gave Oxford in the 1670s).
+
+## The game folder
+
+```text
+game/game.toml     six facets, the plan, the Rotunda, the draft, nine themes, 29 goals, 12 regions
+game/params.toml   every number
+game/taste.gbx     the Salon: the Grand Tour and chinoiserie, in GlassBox
+data/artworks.json the works (built by OpenCurator's tools/dataset)
+```
+
+### The plan
+
+```text
+  Cabinet of Naturalia   Grand Gallery   Antique Room
+        A  A               G               B  B
+        A  A               G (Rotunda)     B  B
+        C  C               G (Rotunda)     D  D
+        C  C               G               D  D
+     Library                               Print Room
+```
+
+Five rooms of four: four cabinets around a Grand Gallery that runs down the middle, whose two central places are the Rotunda (×2 on every edge touching them). The Gallery is also the one straight line of four inside a room, so it is where sequences and timelines want to go; the Rotunda's neighbours are in every room.
+
+### Tags
+
+| Facet | Values | Weight |
+|---|---|---|
+| Kind (`type`) | 12: painting, sculpture, drawing & print, textile, ceramics & glass, metalwork & jewellery, coin & medal, manuscript & book, musical instrument, natural specimen, scientific object, arms & armour | 1 |
+| Culture | 23, from Dutch and Flemish to Benin, Aztec & Maya and Andean | 2 |
+| Age (`era`) | 6: Antiquity, Late Antiquity, Middle Ages, Renaissance, Baroque, 18th century (to 1750) | 1 |
+| Region (`place`) | 12 world regions, the GlassBox places | 1 |
+| Subject | 10: portrait, landscape, myth, religion, everyday life, nature, power & war, still life, ornament, learning | 1 |
+| Material | 14 | 1 |
+
+A seventh facet, the continent, is derived from the region for goal cards such as *The Grand Tour*.
+
+### The draft
+
+Four rounds of five picks, hands of seven passed left then right; alone, a fresh hand of four for each pick. The twenty picks fill the twenty places. One rehang per game.
+
+### Themes and goals
+
+The room themes and their worth per work: a national school (one culture, 4), through the ages (one subject in three ages or more, 4), treasures of one land (3), a cabinet of one kind (3), one matter from many hands (one material, three cultures, 3), a room with a subject (2), of one age (2), a cabinet of wonders (no two of a kind, 1), the world in a room (no two from one region, 1).
+
+Twenty-nine goal cards, three dealt face up: *An East Asian gallery*, *The Grand Tour*, *A corridor of portraits*, *A room of antiquities*, *Naturalia*, *Instruments of learning*, *The Silk Road*, *The New World*, *Out of Africa*, *East meets West*, *Statues in the Rotunda*, *A royal gallery*, *A chapel*, *A walk through time*, *The treasury*, *A porcelain room*, *The classical ideal*, *Vanitas*, *A painting in every room*, *Metamorphoses*, *The Golden Age*, *A print room*, *The Sublime Porte*, *An armoury*, *Many hands*, *A coin cabinet*, *Prospects*, *Every matter under heaven*, *A music room*. Each is a few lines of TOML; their worth was set with the simulator ([Measuring](measuring.html)).
+
+### The Salon
+
+Every tag has a taste map on the twelve regions. At the start, places and cultures are liked where they come from, and the salon at home (Western Europe) has a taste drawn from the seed. Between rounds, the works everyone hung raise their tags' taste at home, the maps decay and diffuse along the routes, and two rules run: the Grand Tour raises antiquity everywhere, and chinoiserie grows wherever Chinese things are already liked. The three tags most in vogue at home are shown all game; those at the end score a point for every work carrying one.
+
+## The page
+
+Plain HTML, CSS and modules, no build. The page shows the engine's state and sends commands:
+
+- a title page (alone, or two to four names; a seed);
+- the plan, where choosing a card shows on every empty place what the work would bring, and pointing at one shows why: the neighbours it matches (outlined, with the points on the wall between), the lines and rooms it completes, the goal cards it advances;
+- the hand in a tray, as framed cards with the image, title, maker, date and six tag chips; on a phone the tray scrolls and a place is tapped twice (or confirmed);
+- dragging on a desktop; a curtain between curators; visits to the others' cabinets;
+- the exhibition at the end: the standings, each cabinet as a gallery with its best combinations outlined in gold and listed;
+- every work's full card: a bigger image, metadata, the museum and credit line, the source link, the image's credit and licence.
+
+It is an installable app that plays offline (`sw.js`), and builds for Wavedash and itch.io without the service worker.

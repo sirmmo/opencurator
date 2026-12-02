@@ -1,0 +1,31 @@
+Wunderkammer's numbers were set with the simulator on the real 2,000 works, in four steps.
+
+1. First run (sequences 3/6/10, goals worth 6 to 9): the planner scored 194, of which
+   adjacency 40%, sequences 27%, rooms 22%, goals 6%, fashion 5%. Goals hardly mattered,
+   sequences mattered too much (era has only six values, so lines of one age come easily).
+
+2. Sequences down to 2/5/8 and goals doubled: planner 195 = adjacency 39%, sequences 19%,
+   rooms 20%, goals 16%, fashion 5%. Raising the culture weight to 3, or fashion to 2 points,
+   only moved points to those parts without making play better, so they stayed at 2 and 1.
+   Leaving era out of adjacency (weight 0) made the game flatter (greedy 155, planner 178).
+
+3. Each goal forced into play 40 times, alone and with the goal-chasing strategy: the easy ones
+   (met 90-100% even by greedy play) were made harder and the impossible ones easier, then
+   every goal's worth was set by how hard it is to meet:
+     The Silk Road: a line of 3 -> 4 works from Asia
+     East meets West: 3 pairs Europe/Asia (met by random play) -> 3 pairs Europe/East Asia
+     Many hands: 9 -> 13 cultures;  Every matter under heaven: 8 -> 10 materials
+     Naturalia: 4 -> 3 works of nature;  Prospects: a line -> a cluster of 3 landscapes
+     A coin cabinet: a cluster -> any 3 coins;  A print room: drawings -> drawings, prints or books
+   Worth 10 (met ~85% by the goal chaser) to 23 (met ~20%: A corridor of portraits,
+   A painting in every room).
+
+4. Goals worth 30% more and the solo target set: the planner beats 185 in about two games
+   of three, the greedy player in one of three, random play never. The ranks run from
+   "A heap of curiosities" (0) to "A wonder of the age" (215).
+
+Every part matters to a good player: for the planner, adjacency ~39%, sequences ~18%, rooms
+~21%, goals ~16%, fashion ~5%. Skill shows: at a table of four (random, greedy, goals,
+planner) the planner wins about half the games and random play none; at a table of equals the
+seats win about equally (no first-seat advantage worth the name), and ties on points are rare
+(1-2%; the tie-breaks settle them).

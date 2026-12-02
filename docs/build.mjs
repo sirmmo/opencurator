@@ -63,6 +63,7 @@ for (const [name, title] of PAGES) {
   const md = readFileSync(join(here, 'pages', `${name}.md`), 'utf8');
   let body = marked.parse(md).replaceAll('<table>', '<div class="table"><table>').replaceAll('</table>', '</table></div>');
   body = body.replace(/<!--\s*([\w:-]+)\s*-->/g, (m, k) => {
+    if (/:(start|end)$/.test(k)) return '';   // markers the dataset builder writes its counts between
     if (!GENERATED[k]) throw new Error(`${name}.md: nothing generates <!-- ${k} -->`);
     used.add(k);
     return GENERATED[k]();

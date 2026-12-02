@@ -11,7 +11,7 @@ A game on OpenCurator deals works of art (or fish, or fossils) to its players. E
 - **Pure and seeded.** The state is plain JSON; every random draw comes from a generator kept in it; each player's actions are a stream of commands (`take` a work to a place, `swap` two places). A save is the seed, the setup and the commands, and replays exactly: the basis for online play.
 - **Ready for more.** The world's regions are already GlassBox places with routes between them, and the taste for every tag is already a GlassBox map on them, moved between rounds by the game's rules. The long campaign (expeditions, visitors, money, loans, provenance) will grow on that. See the [Roadmap](roadmap.html).
 
-The flagship game is [Wunderkammer](wunderkammer.html), set in the 1740s, when cabinets of curiosities were becoming museums. Its works are real: [about three thousand of them](data.html), all made by 1750, from collections that give their data to everyone.
+The flagship game is [Wunderkammer](wunderkammer.html), set in the 1740s, when cabinets of curiosities were becoming museums. Its works are real: [two thousand of them](data.html), all made by 1750, from collections that give their data to everyone.
 
 ## Layout
 
