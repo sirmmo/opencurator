@@ -17,7 +17,7 @@ export { seedFrom } from './rng.js';
 export { CampaignError, CAMPAIGN_VERSION, planFor, turnYears, fairPickNo } from './campaign.js';
 export { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from './campaign-game.js';
 export { QUANTITIES as CAMPAIGN_QUANTITIES, passes } from './script.js';
-export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, roomCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, MISSING_PICK, MISSING_FAIR_PICK, STORE_AT } from './table.js';
+export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, roomCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, MISSING_PICK, MISSING_FAIR_PICK, STORE_AT, MISSES_TO_AUTO, AUTO_STRATEGY } from './table.js';
 export const VERSION = '0.1.0';
 
 /** An engine for a loaded game. Its functions take and change a plain JSON state. */
@@ -97,3 +97,4 @@ export function createCampaign(game) {
     texts: game.campaign.texts,
   };
 }
+export { RECORD_FIELDS, CONTEXT_COLUMNS, citation, recordRow, collectionRows, collectionJson, toCsv, csvCell, imageSource, workManifest, iiifCollection, iiifProblems, exportName, ownFacets, slug, objectPage } from './export.js';

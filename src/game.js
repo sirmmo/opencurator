@@ -67,7 +67,7 @@ async function readDoc(read, params) {
 
 /**
  * Loads a game. `read(name)` returns a file's text (or a promise of it). Returns
- * { world, gb, works, deck, params, warnings, campaign }.
+ * { world, gb, works, deck, params, warnings, campaign, sources }.
  */
 export async function loadGame(read, opts = {}) {
   let params = {};
@@ -130,7 +130,9 @@ export async function loadGame(read, opts = {}) {
     if (errors.length) throw new GameError(errors);
     warnings.push(...campaign.warnings);
   }
-  return { world, gb, works, deck, params, warnings, campaign };
+  // The works file's sources (their names, licences and links), for credits and exports.
+  const sources = worksDoc && isObj(worksDoc.sources) ? worksDoc.sources : {};
+  return { world, gb, works, deck, params, warnings, campaign, sources };
 }
 
 export const tasteMap = (facet, value) => `Taste.${facet}.${value}`;

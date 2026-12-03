@@ -41,8 +41,21 @@ export const THEME_KINDS = {
   },
 };
 
-/** Whether a work matches a goal's filter ({ facet: [values] }, every facet must hold). */
-export const matches = (w, f) => !f || Object.entries(f).every(([k, vs]) => vs.includes(w.tags[k]));
+/**
+ * Whether a work matches a goal's filter ({ facet: [values] }, every facet must hold). Kept for each
+ * filter and work once found: the goals ask it of the same works again and again (twenty computer
+ * curators value every move by them), and a work's tags never change.
+ */
+const MATCHED = new WeakMap();
+export function matches(w, f) {
+  if (!f) return true;
+  if (typeof f !== 'object' || typeof w !== 'object' || w === null) return Object.entries(f).every(([k, vs]) => vs.includes(w.tags[k]));
+  let m = MATCHED.get(f);
+  if (!m) { m = new WeakMap(); MATCHED.set(f, m); }
+  let r = m.get(w);
+  if (r === undefined) { r = Object.entries(f).every(([k, vs]) => vs.includes(w.tags[k])); m.set(w, r); }
+  return r;
+}
 
 /** The longest run along the plan's lines of places whose works pass `ok`; returns its cells. */
 function longestRun(world, cells, ok) {

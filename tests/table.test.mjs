@@ -68,7 +68,8 @@ test('computer seats play by their strategy; a whole game with nobody choosing e
     while (!t.over) {
       const r = t.step();
       steps++;
-      assert.deepEqual(r.picks.map((p) => p.how), ['clock', 'computer', 'computer']);
+      // The clock picks for the person twice; then the computer takes their seat over.
+      assert.deepEqual(r.picks.map((p) => p.how), [steps <= 2 ? 'clock' : 'auto', 'computer', 'computer']);
     }
     assert.equal(steps, D.rounds * D.picks);
     assert.ok(t.st.museums.every((m) => m.cells.filter(Boolean).length === D.rounds * D.picks));

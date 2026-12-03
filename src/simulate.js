@@ -7,7 +7,7 @@
 //   goals     greedy, plus credit for progress on the goal cards in play
 //   planner   goals, plus credit for rooms that can still be finished on a theme
 import { seedFrom, rand } from './rng.js';
-import { GOAL_KINDS, score } from './rules.js';
+import { GOAL_KINDS, THEME_KINDS, score, sequencePoints } from './rules.js';
 
 const pickBest = (r, moves) => {
   let best = -Infinity; let pool = [];
@@ -66,13 +66,147 @@ export const STRATEGIES = {
     const empty = st.museums[seat].cells.flatMap((x, c) => (x === null ? [c] : []));
     return { work: hand[Math.floor(rand(r) * hand.length)], cell: empty[Math.floor(rand(r) * empty.length)] };
   },
-  greedy: (engine, st, seat, r) => pickBest(r, moves(engine, st, seat, () => 0)),
-  goals: (engine, st, seat, r) => pickBest(r, moves(engine, st, seat, (cells) => goalCredit(engine.world, cells, st.goals, 0.6))),
-  planner: (engine, st, seat, r) => pickBest(r, moves(engine, st, seat, (cells) => goalCredit(engine.world, cells, st.goals, 0.6) + roomCredit(engine.world, cells, 0.5))),
+  greedy: (engine, st, seat, r) => pickBest(r, moves(engine, st, seat, {})),
+  goals: (engine, st, seat, r) => pickBest(r, moves(engine, st, seat, { lambda: 0.6 })),
+  planner: (engine, st, seat, r) => pickBest(r, moves(engine, st, seat, { lambda: 0.6, mu: 0.5 })),
 };
 
-/** Every move from the hand to an empty place, valued by its score plus `extra` on the museum after it. */
-function moves(engine, st, seat, extra) {
+// ------------------------------------------------------------------------------------- valuing moves
+//
+// A move's value is what it adds to the museum's score, plus (for goals and the planner) credit
+// for progress on the goal cards and for rooms still open to a theme. Hanging one work changes only
+// the edges at its place, the lines through it, its room, its fashion and the goals, so each move is
+// valued by those parts alone (the result is the whole score's difference, exactly: the tests hold
+// it against the plain way, `movesByScore`). That keeps a table of twenty computer curators quick.
+
+/** For each plan: the edges at each place (with their multiplier), and the lines through it. */
+const PLANS = new WeakMap();
+function planIndex(world) {
+  const G = world.grid;
+  let p = PLANS.get(G);
+  if (p) return p;
+  const mult = (c) => (G.cells[c].spot >= 0 ? G.spots[G.cells[c].spot].multiplier : 1);
+  const edgesOf = G.cells.map(() => []);
+  for (const [a, b] of G.edges) {
+    const m = Math.max(mult(a), mult(b));
+    edgesOf[a].push([b, m]);
+    edgesOf[b].push([a, m]);
+  }
+  const linesOf = G.cells.map(() => []);
+  for (const line of G.lines) for (const c of line) linesOf[c].push(line);
+  p = { edgesOf, linesOf };
+  PLANS.set(G, p);
+  return p;
+}
+
+/** The points of the sequences on one line for one facet (as `score` counts them). */
+function linePoints(world, cells, line, f) {
+  const seq = world.sequence;
+  let pts = 0;
+  let i = 0;
+  while (i < line.length) {
+    const w = cells[line[i]];
+    if (!w) { i++; continue; }
+    let j = i + 1;
+    while (j < line.length && cells[line[j]] && cells[line[j]].tags[f] === w.tags[f]) j++;
+    pts += sequencePoints(seq, j - i);
+    i = j;
+  }
+  return pts;
+}
+
+/** A room's points (as `score` counts them): its best theme once finished, or every theme met. */
+function roomPoints(world, cells, r) {
+  const ws = r.cells.map((c) => cells[c]);
+  if (!ws.length || ws.some((w) => !w)) return 0;
+  const met = [];
+  for (const t of world.themes) {
+    if (ws.length < t.min) continue;
+    if (THEME_KINDS[t.kind].test(ws, t).met) met.push(t.points + t.perWork * ws.length);
+  }
+  if (!met.length) return 0;
+  return world.rooms.score === 'all' ? met.reduce((a, b) => a + b, 0) : Math.max(...met);
+}
+
+/** The planner's credit for one unfinished room (roomCredit's part for it). */
+function roomCreditOf(world, cells, r, mu) {
+  const ws = r.cells.map((c) => cells[c]).filter(Boolean);
+  if (ws.length === r.cells.length || !ws.length) return 0;
+  let best = 0;
+  for (const t of world.themes) {
+    if (r.cells.length < t.min || !themePossible(t, ws, r.cells.length - ws.length)) continue;
+    best = Math.max(best, t.points + t.perWork * r.cells.length);
+  }
+  return best * (ws.length / r.cells.length) * mu;
+}
+
+/** The goal cards' points and credit for a museum: { points, credit }. */
+function goalParts(world, cells, goals, lambda) {
+  let points = 0; let credit = 0;
+  for (const g of goals) {
+    const r = GOAL_KINDS[g.kind].test(world, cells, g);
+    if (r.have >= r.need) points += g.points;
+    const done = Math.min(r.have, r.need) / r.need;
+    credit += g.points * (done >= 1 ? 1 : done * lambda);
+  }
+  return { points, credit };
+}
+
+/**
+ * Every move from the hand to an empty place, valued by the score it adds, plus `lambda` x the
+ * goals' credit (if given) and `mu` x the rooms' (if given). In the hand's order, then the places'.
+ */
+export function moves(engine, st, seat, { lambda = null, mu = null } = {}) {
+  const world = engine.world;
+  const G = world.grid;
+  const { edgesOf, linesOf } = planIndex(world);
+  const W = world.adjacency.weights;
+  const facets = world.facets.filter((f) => W[f.id]);
+  const seqFacets = world.sequence.facets;
+  const vogue = world.fashion.points && st.vogue?.length ? st.vogue.map((t) => t.split(':')) : [];
+  const goals = st.goals.map((id) => world.goals.find((x) => x.id === id)).filter(Boolean);
+  const cells = engine.museum(st, seat);
+  const before = goalParts(world, cells, goals, lambda ?? 0);
+  const roomBefore = G.rooms.map((r) => ({ points: roomPoints(world, cells, r), credit: mu === null ? 0 : roomCreditOf(world, cells, r, mu) }));
+  const linesBefore = linesOf.map((ls, c) => (cells[c] === null ? ls.map((line) => seqFacets.map((f) => linePoints(world, cells, line, f))) : null));
+  const out = [];
+  for (const work of st.hands[seat]) {
+    const w = engine.work(work);
+    let fashion = 0;
+    for (const [f, v] of vogue) if (w.tags[f] === v) fashion += world.fashion.points;
+    for (let c = 0; c < cells.length; c++) {
+      if (cells[c] !== null) continue;
+      cells[c] = w;
+      let v = 0;
+      for (const [n, m] of edgesOf[c]) {
+        const o = cells[n];
+        if (!o) continue;
+        let pts = 0;
+        for (const f of facets) if (w.tags[f.id] === o.tags[f.id]) pts += W[f.id];
+        v += pts * m;
+      }
+      linesOf[c].forEach((line, k) => seqFacets.forEach((f, j) => { v += linePoints(world, cells, line, f) - linesBefore[c][k][j]; }));
+      const ri = G.cells[c].room;
+      let credit = 0;
+      if (ri >= 0) {
+        const r = G.rooms[ri];
+        v += roomPoints(world, cells, r) - roomBefore[ri].points;
+        if (mu !== null) credit += roomCreditOf(world, cells, r, mu) - roomBefore[ri].credit;
+      }
+      v += fashion;
+      const after = goalParts(world, cells, goals, lambda ?? 0);
+      v += after.points - before.points;
+      if (lambda !== null) credit += after.credit - before.credit;
+      out.push({ work, cell: c, value: v + credit });
+      cells[c] = null;
+    }
+  }
+  return out;
+}
+
+/** The same moves valued the plain way, by scoring the whole museum before and after each (for the tests). */
+export function movesByScore(engine, st, seat, { lambda = null, mu = null } = {}) {
+  const extra = (cells) => (lambda === null ? 0 : goalCredit(engine.world, cells, st.goals, lambda)) + (mu === null ? 0 : roomCredit(engine.world, cells, mu));
   const cells = engine.museum(st, seat);
   const opts = { goals: st.goals, vogue: st.vogue };
   const base = score(engine.world, cells, opts).total + extra(cells);

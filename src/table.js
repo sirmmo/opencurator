@@ -10,7 +10,15 @@
 // order: the person's own, or, for a computer seat, its strategy's; for a person who has not chosen
 // when the clock runs out, the best-scoring move now (the simulator's `greedy`). Then the hands
 // pass, as the engine says. Every pick the table makes itself draws from a generator seeded by the
-// game's seed, the seat and the pick, so every browser makes the same one.
+// game's seed, the seat and the pick, so every browser makes the same one. A table seats two to
+// twenty (as many as the game's [players] max allows; the deck must hold a hand for each, every round).
+//
+// A person the clock overtakes twice in a row (MISSES_TO_AUTO) is handed to the computer: from the
+// next pick the planner (AUTO_STRATEGY) picks for them, until they pick again (a `hang` from them),
+// come back (`claim`, which their page asks for when it rejoins), or the host undoes it (`wake
+// {seat}`, from the host's seat). The rule reads nothing but the log, so every browser hands over
+// the same person at the same step. The seat stays theirs (`isAuto`); their page ends each day for
+// them meanwhile, so the room does not wait for them.
 //
 // The campaign (createCampaignTable): one turn is one day. A museum's commands (hang, bid, send an
 // expedition...) apply as they come; at the step, each museum no person plays (a seat the computer
@@ -25,12 +33,13 @@
 // next day is the rest of the turn.
 //
 // The room's commands (each a few short fields, with the seat as `faction`, which the room adds):
-//   quick game   hang {work, at, turn}   swap {a, b}
+//   quick game   hang {work, at, turn}   swap {a, b}   wake {seat}   the host gives an idle person's seat back
 //   campaign     hang {work, at}  rehang {work, at}  (with the fair) hang {work, at, turn}  store {work}  build  bid {lot, amount}
 //                expedition {region, mode}  commission  lend {work}  sell {work}  give {work}
 //                answer {event, option}
 //   both         sign {name}   a person signs their seat with their name
-//                claim         a person takes a seat over from the computer (the room adds it)
+//                claim         a person takes a seat over from the computer (the room adds it), or takes
+//                              back a seat the computer has been playing for them (their page asks)
 //                release       the host hands a person's seat to the computer (the room adds it)
 //                step          the day ends (only the room sends it)
 // A command the rules refuse is refused by every browser alike: { ok: false, error }.
@@ -41,11 +50,15 @@ import { seedFrom } from './rng.js';
 import { fingerprint as fp } from './engine.js';
 
 /** The ops each kind of table takes from a room (besides claim, release and step). */
-export const QUICK_OPS = ['sign', 'hang', 'swap'];
+export const QUICK_OPS = ['sign', 'hang', 'swap', 'wake'];
 export const CAMPAIGN_OPS = ['sign', 'hang', 'rehang', 'store', 'build', 'bid', 'expedition', 'commission', 'lend', 'sell', 'give', 'answer'];
 
 /** What the table does for a person who has not picked when the day ends. */
 export const MISSING_PICK = 'greedy';
+/** Picks the clock makes for a person, in a row, before the computer takes their seat over. */
+export const MISSES_TO_AUTO = 2;
+/** The strategy that picks for a person the computer has taken over from. */
+export const AUTO_STRATEGY = 'planner';
 /** At the dealers' fair, the campaign strategy that picks for a person the clock ran out on. */
 export const MISSING_FAIR_PICK = 'careful';
 /** A fair's pick `at` this place goes to the storeroom. */
@@ -89,8 +102,8 @@ function run(t, c, own) {
   t.log.push(c);
   try {
     const seat = seatOf(t, c);
-    if (c.op === 'claim') { t.humans.add(seat); return { ok: true }; }
-    if (c.op === 'release') { t.humans.delete(seat); return { ok: true }; }
+    if (c.op === 'claim') { t.humans.add(seat); t.back?.(seat); return { ok: true }; }
+    if (c.op === 'release') { t.humans.delete(seat); t.back?.(seat); return { ok: true }; }
     if (c.op === 'sign') {
       const name = cleanName(c.name);
       if (!name) throw new Error('a name, please');
@@ -110,11 +123,12 @@ function run(t, c, own) {
 
 /**
  * A table for the quick game. Options: seed, players (the seats' names, as the engine keeps them:
- * two to four), humans (the seats people play; the rest are the computer's), computer (the
- * strategy of the computer's seats: random, greedy, goals or planner), strategies (one per seat,
- * instead), names (the people's names, by seat), goals (the goal cards, instead of dealing them).
+ * two to the game's most, twenty for Wunderkammer), humans (the seats people play; the rest are the
+ * computer's), computer (the strategy of the computer's seats: random, greedy, goals or planner),
+ * strategies (one per seat, instead), names (the people's names, by seat), goals (the goal cards,
+ * instead of dealing them), host (the host's seat, who may `wake` a seat: 0).
  */
-export function createTable(engine, { seed, players, humans = players.map((_, i) => i), computer = 'planner', strategies = null, names = null, goals = null }) {
+export function createTable(engine, { seed, players, humans = players.map((_, i) => i), computer = 'planner', strategies = null, names = null, goals = null, host = 0 }) {
   if (!players || players.length < 2) throw new Error('a table needs two seats at least');
   const st = engine.newGame({ seed, players, goals });
   const n = players.length;
@@ -123,16 +137,28 @@ export function createTable(engine, { seed, players, humans = players.map((_, i)
     ...seats(n, humans, computer, strategies, names),
     /** Each seat's pick for this turn, until the step: { work, cell } or null. */
     chosen: new Array(n).fill(null),
-    /** What the last step did: { turn, round, pick, picks: [{ seat, work, cell, how }] } (how: chosen, computer, clock). */
+    /** The people the computer picks for, after the clock overtook them MISSES_TO_AUTO times in a row. */
+    auto: new Set(),
+    /** Each seat's picks in a row the clock has made for its person. */
+    missed: new Array(n).fill(0),
+    host,
+    /**
+     * What the last step did: { turn, round, pick, picks: [{ seat, work, cell, how }], handed: [seats] }
+     * (how: chosen, computer, clock, auto; handed: the people the computer takes over from now).
+     */
     last: null,
     get over() { return st.over; },
     isComputer: (seat) => !t.humans.has(seat),
+    /** Whether the computer is picking for this seat's person (they missed their picks). */
+    isAuto: (seat) => t.auto.has(seat),
+    /** A person is back (they picked, claimed, were woken, or left for good): no misses, no computer. */
+    back(seat) { t.auto.delete(seat); t.missed[seat] = 0; },
     /** A seat's name to show: its person's, or the seat's own. */
     nameOf: (seat) => t.names[seat] || st.players[seat].name,
     /** Whether a seat has chosen its pick this turn (a computer seat picks at the step). */
     hasChosen: (seat) => !!t.chosen[seat],
     /** The people who have not chosen yet. */
-    get waiting() { return st.over ? [] : [...t.humans].filter((s) => !t.chosen[s]).sort((a, b) => a - b); },
+    get waiting() { return st.over ? [] : [...t.humans].filter((s) => !t.chosen[s] && !t.auto.has(s)).sort((a, b) => a - b); },
 
     /** One of the room's commands. Returns { ok, error }. */
     command: (c) => run(t, c, (seat, x) => {
@@ -145,8 +171,15 @@ export function createTable(engine, { seed, players, humans = players.map((_, i)
         if (!Number.isInteger(cell) || cell < 0 || cell >= cells.length) throw new Error(`no place ${cell}`);
         if (cells[cell] !== null) throw new Error(`place ${cell} is taken`);
         t.chosen[seat] = { work, cell };
+        t.back(seat);
       } else if (x.op === 'swap') {
         engine.swap(st, seat, x.a, x.b);
+      } else if (x.op === 'wake') {
+        if (seat !== t.host) throw new Error('only the host gives a seat back');
+        const s = x.seat;
+        if (!Number.isInteger(s) || s < 0 || s >= n) throw new Error(`no seat ${s}`);
+        if (!t.auto.has(s)) throw new Error(`the computer is not picking for ${t.nameOf(s)}`);
+        t.back(s);
       } else throw new Error(`unknown command ${x.op}`);
     }),
 
@@ -157,30 +190,35 @@ export function createTable(engine, { seed, players, humans = players.map((_, i)
     step() {
       t.log.push({ op: 'step' });
       if (st.over) return null;
-      const report = { turn: st.turn, round: st.round, pick: st.pick, picks: [] };
+      const report = { turn: st.turn, round: st.round, pick: st.pick, picks: [], handed: [] };
       for (let seat = 0; seat < n; seat++) {
         const c = t.chosen[seat];
         let how = 'chosen';
         let m = c && st.hands[seat].includes(c.work) && st.museums[seat].cells[c.cell] === null ? c : null;
         if (!m) {
-          how = t.humans.has(seat) ? 'clock' : 'computer';
-          m = autoPick(engine, st, seat, how === 'clock' ? MISSING_PICK : t.strategies[seat]);
+          how = !t.humans.has(seat) ? 'computer' : t.auto.has(seat) ? 'auto' : 'clock';
+          m = autoPick(engine, st, seat, how === 'clock' ? MISSING_PICK : how === 'auto' ? AUTO_STRATEGY : t.strategies[seat]);
         }
         report.picks.push({ seat, work: m.work, cell: m.cell, how });
       }
       for (const p of report.picks) engine.take(st, p.seat, p.work, p.cell);
+      // Two picks in a row by the clock: the computer takes the person's seat over.
+      for (const p of report.picks) {
+        if (p.how === 'chosen') t.missed[p.seat] = 0;
+        else if (p.how === 'clock' && ++t.missed[p.seat] >= MISSES_TO_AUTO) { t.auto.add(p.seat); report.handed.push(p.seat); }
+      }
       t.chosen = t.chosen.map(() => null);
       t.last = report;
       return report;
     },
 
     /** The state's fingerprint, with the table's own (the picks chosen, who plays, the names). */
-    fingerprint: () => fp({ st, chosen: t.chosen, humans: [...t.humans].sort((a, b) => a - b), names: t.names }),
+    fingerprint: () => fp({ st, chosen: t.chosen, humans: [...t.humans].sort((a, b) => a - b), names: t.names, auto: [...t.auto].sort((a, b) => a - b), missed: t.missed }),
     standings: () => engine.standings(st),
     /** Each seat's commands from the room, in order: its stream. */
     streamOf: (seat) => t.log.filter((c) => c.faction === seat),
     /** What `tableFrom` needs to play the same table again. */
-    save: () => ({ kind: 'quick', setup: { seed, players, humans: [...humans], computer, strategies, names, goals }, log: t.log.slice() }),
+    save: () => ({ kind: 'quick', setup: { seed, players, humans: [...humans], computer, strategies, names, goals, host }, log: t.log.slice() }),
   };
   return t;
 }
