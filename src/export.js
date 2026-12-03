@@ -106,8 +106,8 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const a = (href, text) => `<a href="${esc(href)}">${esc(text)}</a>`;
 export const slug = (s) => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'collection';
 
-/** The page where the work is shown at its museum (or its source's record). */
-export const objectPage = (w) => w.museum_url || (w.source !== 'wikidata' ? w.source_url : '') || w.source_url || '';
+/** The page where the work is shown at its museum (its museum's own page, or its source's; not a Wikidata item). */
+export const objectPage = (w) => w.museum_url || (w.source !== 'wikidata' ? w.source_url : '') || '';
 
 /**
  * A work's IIIF Presentation 3 manifest: one canvas painted with its image (with the image service,
