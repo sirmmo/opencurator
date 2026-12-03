@@ -29,14 +29,16 @@ two thousand real works made by 1750.
 - **Played together online.** A table (`src/table.js`) plays a multi-seat game from a room's log on
   the [Lilienstern room server](https://github.com/sirmmo/lilienstern/tree/main/crates/lilienstern-server):
   the quick game's simultaneous draft (one pick a day), the campaign's turns taken at once by
-  several museums, missing moves made alike in every browser, computer seats, fingerprints. See
+  several museums (and its fair's picks, a day each), missing moves made alike in every browser,
+  computer seats, fingerprints; the same table plays the campaign on one device. See
   [Playing together](https://ingmmo.com/opencurator/multiplayer.html).
 - **The long campaign.** A museum over decades, turn by turn: quality (the same score, plus the
   works' fame from the data) and the public's taste bring visitors and money; wings cost steeply
   more each; works are hung, stored, lent, sold or returned; expeditions are GlassBox-style agents
   crossing the graph of regions with a risk per route, with permission or for spoils; sealed-bid
   auctions against rival museums; provenance and reputation; history's events and decisions as
-  scripts (`.cur`), real or a randomised timeline. See [the campaign](https://ingmmo.com/opencurator/campaign.html).
+  scripts (`.cur`), real or a randomised timeline; and, if a campaign is founded with it, the
+  dealers' fair, the quick game's draft at the start of every turn. See [the campaign](https://ingmmo.com/opencurator/campaign.html).
 
 ## Layout
 
@@ -81,6 +83,7 @@ npm test                                       # the engine, the example, GlassB
 node tools/check.mjs examples/aquarium         # load a game folder
 node tools/simulate.mjs ../wunderkammer/game --games 200 --set culture_weight=3
 node tools/simulate.mjs ../wunderkammer/game --campaign --games 20      # the campaign's strategies
+node tools/simulate.mjs ../wunderkammer/game --campaign --games 20 --fair   # the same, with the dealers' fair
 cd tools/glassbox-conformance && cargo run --release -- ../../tests/glassbox/*.scn > ../../tests/glassbox/expected.json
 cd docs && npm ci && node build.mjs            # the site, into _site/
 ```

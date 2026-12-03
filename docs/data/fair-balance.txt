@@ -1,0 +1,38 @@
+How Wunderkammer's fair was balanced, with the simulator (10 campaigns a strategy for each try,
+then 20 for the tables below), so that it adds a choice each season without drowning the auction,
+the expeditions and the wings:
+
+1. First try (markup 1.3, the strategies buying whatever added 5 quality): the careful curator
+   bought 32 works at the fair and came first in 9 campaigns of 10 (standing 1,460 against 1,280
+   without the fair); its expeditions fell from 4.1 to 2.4, and a seller bought 63 works to sell
+   them again at a loss. The rivals, buying what they could not hang, fell to 700.
+2. The rivals buy only while they have an empty place, with twice the price and £400 to spare.
+   The strategies buy only what fits now, counting what their expeditions and commissions will
+   bring, and only what adds 3 quality for every £100.
+3. Markup 1.3, 1.6 and 2.0, with three picks or two: at 1.6 and three picks the fair is a
+   premium source, the leftovers a bargain (15% off a pass), and the other paths keep their place.
+
+The numbers (20 campaigns each, solo against the three rivals, without the fair and with it):
+
+  strategy    standing     first   fair works   auction lots won   expeditions   first wing
+  careful     1,280 1,378  55% 70%     - 8.0        25.4 23.1          4.3 3.3     1798 1797
+  collector   1,304 1,368  60% 85%     - 3.4         0.0  0.0         13.7 13.4    1807 1805
+  spoiler     1,108 1,129  40% 35%     - 1.6         2.3  1.9         13.8 14.3    1800 1803
+  seller      1,045 1,037  15% 15%     - 14.0       44.5 33.8          0.0  0.0    1801 1805
+  idle          556   532   0%  0%     - 0.0         0.0  0.0          0.0  0.0       -    -
+  rivals (mean) 1,019-1,115 without, 1,002-1,076 with the fair
+
+Together (10 campaigns each): careful and collector side by side 1,387 without the fair, 1,459
+with it (7 works each at the fair; expeditions 10 and 9); three careful curators 1,306 and 1,407
+(12 works each at the fair). A curator who buys at every pick it can pay for (keeping £100) buys 14
+works and stands no higher than the careful one (1,390 against 1,413): the money it spends at the
+fair is money it does not spend on wings, lots and expeditions.
+
+What the numbers say:
+- The fair adds a choice, not a path of its own: a curator who uses it well gains 20 to 100
+  points of standing; one who leans on it gains nothing more.
+- Wings stay costly: the first comes around 1800, with the fair or without it.
+- Expeditions stay meaningful: the collector and the spoiler send as many as before; the careful
+  curator one fewer. Spoils, sales and returns are unchanged.
+- The auction loses a little to the fair (the careful curator wins two lots fewer, the seller ten
+  fewer), the rivals a little standing: they spend at the fair too.

@@ -132,6 +132,8 @@ export function newCampaign(C, opts = {}) {
     pending: [], cards: [], fired: {}, passed: {}, years: {}, held: {}, gone: {}, ended: [], nextId: 1, log: [], final: null,
   };
   st.setup = { seed, players: names, timeline, rivals: nRivals };
+  // The dealers' fair: only in a campaign that has it, so that one without plays as it always did.
+  if (opts.fair) st.setup.fair = true;
   const base = planFor(C, 1);
   const museum = (name, home, money, reputation, rival) => ({
     name, home, rival, money, reputation, wings: 1, cells: new Array(base.grid.cells.length).fill(null), store: [], loans: [], expeditions: [], commissions: [],
@@ -415,7 +417,7 @@ export function lotView(C, st, seat, i, amount = null) {
         const p = hi <= lo ? (amount > r.mean ? 1 : 0) : clamp((amount - lo) / (hi - lo), 0, 1);
         win *= r.mean < lot.reserve * (1 - A.jitter) ? 1 : p;
       }
-      for (const s of Object.keys(lot.bids)) if (Number(s) !== seat && lot.bids[s] >= amount) win = 0;
+      // The other curators' sealed bids are theirs alone: the odds never read them.
     }
   }
   return { ...lot, rivalsView: rivals, bid: lot.bids[seat] ?? 0, win };
@@ -455,6 +457,8 @@ export function apply(C, st, cmd) {
   seatOk(st, seat);
   const m = st.museums[seat];
   if (st.ended[seat] && cmd.type !== 'end') fail(`${m.name} has ended this turn`);
+  // While the fair is on, nothing but the fair, and hanging what the storeroom holds (free, and the plan the picks are judged on).
+  if (st.fair && st.fair.open && cmd.type !== 'fair' && cmd.type !== 'hang') fail('the dealers\' fair comes first: choose a work there, or pass');
   const E = C.CW.economy;
   const pay = (k, label, amount) => {
     if (amount > m.money) fail(`${label}: £${amount}, but the museum has £${m.money}`);
@@ -559,6 +563,26 @@ export function apply(C, st, cmd) {
       answer(C, st, q, d);
       break;
     }
+    case 'fair': {
+      const f = st.fair;
+      if (!f || !f.open) fail('there is no fair now');
+      const i = f.seats.indexOf(seat);
+      if (i < 0) fail(`${m.name} is not at the fair`);
+      if (f.chosen[seat] !== undefined) fail(`${m.name} has chosen at this pick already`);
+      if (cmd.work === null || cmd.work === undefined || cmd.work === '') f.chosen[seat] = { work: null, cell: null };
+      else {
+        if (!f.hands[i].includes(cmd.work)) fail(`${cmd.work} is not in ${m.name}'s hand at the fair`);
+        const price = fairPrice(C, st, cmd.work);
+        if (price > m.money) fail(`it costs £${price}; the museum has £${m.money}`);
+        const cell = cmd.cell ?? null;
+        if (cell !== null) { cellOk(cell); if (m.cells[cell] !== null) fail(`place ${cell} is taken`); }
+        f.chosen[seat] = { work: cmd.work, cell };
+      }
+      st.log.push(cmd);
+      // Every curator has chosen: the pick is made, for everyone at once.
+      if (f.seats.every((s) => st.museums[s].rival || f.chosen[s] !== undefined)) resolveFairPick(C, st);
+      return st;
+    }
     case 'end': {
       if (st.ended[seat]) fail(`${m.name} has ended this turn already`);
       st.ended[seat] = true;
@@ -597,6 +621,138 @@ function returnWork(C, st, seat, id, rep) {
   st.gone[id] = 'returned';
   m.returned.push(id);
   m.reputation = clamp(m.reputation + rep, 0, 100);
+}
+
+// ------------------------------------------------------------------------------------- the dealers' fair
+
+// Each turn of a campaign with the fair, before anything else: dealers bring their stock, a hand of
+// `hand` works for each museum at the fair (the curators', and the rivals' if `rivals`), drawn from
+// the works nobody holds and made by the turn's end, the more likely the more the public at home
+// likes them (`taste`). Everyone takes one at once, or passes; the picks are paid at the price of
+// the day and hung at once or stored; the hands pass on (to the left one turn, to the right the
+// next), for `picks` picks. What nobody takes goes back to the market.
+// While the fair is on, a museum may only hang what its storeroom holds; a pick bound for a place
+// hung meanwhile goes to the storeroom.
+
+/** What a work costs at the fair now: its value × `markup`, less `discount` for each time its hand has been passed on. */
+export function fairPrice(C, st, id) {
+  const F = C.CW.fair;
+  let k = F.markup;
+  const passed = st.fair ? st.fair.pick : 0;
+  for (let i = 0; i < passed; i++) k *= 1 - F.discount;
+  return round(valueOf(C, st, id) * k);
+}
+
+/** The number of a pick at the fair, the same in every browser: the turn's picks, counted from the start. */
+export const fairPickNo = (st) => (st.fair ? st.turn * st.fair.picks + st.fair.pick : null);
+
+function dealFair(C, st) {
+  const F = C.CW.fair;
+  const seats = st.museums.map((m, s) => s).filter((s) => !st.museums[s].rival || F.rivals);
+  const pool = available(C, st);
+  const weights = pool.map((w) => 1 + F.taste * interest(C, st, w));
+  let total = weights.reduce((a, b) => a + b, 0);
+  const hands = seats.map(() => []);
+  for (let k = 0; k < F.hand; k++) {
+    for (const h of hands) {
+      if (total <= 0) break;
+      let r = rand(st) * total;
+      let at = -1;
+      for (let i = 0; i < pool.length; i++) {
+        if (!weights[i]) continue;
+        at = i;
+        r -= weights[i];
+        if (r < 0) break;
+      }
+      if (at < 0) break;
+      total -= weights[at];
+      weights[at] = 0;
+      h.push(pool[at].id);
+      st.held[pool[at].id] = 'fair';
+    }
+  }
+  const picks = Math.max(1, Math.min(F.picks, F.hand));
+  st.fair = { turn: st.turn, pick: 0, picks, open: true, dir: st.turn % 2 ? -1 : 1, seats, hands, chosen: {}, taken: [] };
+  if (hands.every((h) => !h.length)) closeFair(st);
+}
+
+/** A rival's pick at the fair: the work it likes most that it can pay for with money to spare, while it has an empty place; or none. */
+function rivalFairChoice(C, st, seat, hand) {
+  const F = C.CW.fair;
+  const m = st.museums[seat];
+  if (!m.cells.includes(null)) return null;   // it buys only what it can hang
+  let best = null;
+  for (const id of hand) {
+    const likes = rivalLikes(C, m, C.works.get(id));
+    if (!likes) continue;
+    const price = fairPrice(C, st, id);
+    if (m.money < price * F.rival_margin || m.money - price < F.rival_reserve) continue;
+    const v = likes * 100 + C.fame.get(id).points;
+    if (!best || v > best.v) best = { work: id, cell: null, v };
+  }
+  return best;
+}
+
+/** Every museum's pick at once, in seat order: paid, hung or stored; then the hands pass on. */
+function resolveFairPick(C, st) {
+  const f = st.fair;
+  const n = f.seats.length;
+  const bought = new Set();
+  f.seats.forEach((seat, i) => {
+    const m = st.museums[seat];
+    const ch = m.rival ? rivalFairChoice(C, st, seat, f.hands[i]) : f.chosen[seat];
+    const row = { pick: f.pick, seat, work: null, price: 0, cell: null };
+    if (ch && ch.work && f.hands[i].includes(ch.work)) {
+      const id = ch.work;
+      const price = fairPrice(C, st, id);
+      if (price <= m.money) {
+        m.money -= price;
+        ledger(m, 'fair', `At the dealers' fair: ${C.works.get(id).title}`, -price);
+        f.hands[i].splice(f.hands[i].indexOf(id), 1);
+        delete st.held[id];
+        receive(C, st, seat, id, { how: 'bought', from: 'the dealers\' fair', price });
+        if (ch.cell !== null && ch.cell !== undefined && m.cells[ch.cell] === null) {
+          m.store.splice(m.store.indexOf(id), 1);
+          m.cells[ch.cell] = id;
+          row.cell = ch.cell;
+        }
+        row.work = id; row.price = price;
+        if (m.rival) bought.add(seat);
+      }
+    }
+    f.taken.push(row);
+  });
+  for (const seat of bought) hangAll(C, st, seat);
+  f.pick++;
+  f.chosen = {};
+  if (f.pick >= f.picks || f.hands.every((h) => !h.length)) { closeFair(st); return; }
+  const h = f.hands;
+  f.hands = f.seats.map((_, i) => h[(i - f.dir + n) % n]);
+}
+
+/** The fair closes: what nobody took goes back to the market. */
+function closeFair(st) {
+  const f = st.fair;
+  for (const h of f.hands) for (const id of h) if (st.held[id] === 'fair') delete st.held[id];
+  f.left = f.hands.reduce((a, h) => a + h.length, 0);
+  f.hands = f.seats.map(() => []);
+  f.open = false;
+}
+
+/** The fair as a museum sees it: its hand with the prices, its choice, the picks made so far. */
+export function fairView(C, st, seat) {
+  const f = st.fair;
+  if (!f) return null;
+  const m = st.museums[seat];
+  const i = f.seats.indexOf(seat);
+  const hand = i < 0 ? [] : f.hands[i].map((id) => {
+    const price = fairPrice(C, st, id);
+    return { work: id, price, ok: price <= m.money, why: price <= m.money ? null : `£${price - m.money} short` };
+  });
+  const n = f.seats.length;
+  const to = i < 0 ? null : f.seats[(i + f.dir + n) % n];
+  const from = i < 0 ? null : f.seats[(i - f.dir + n) % n];
+  return { open: f.open, turn: f.turn, pick: f.pick, picks: f.picks, no: fairPickNo(st), hand, chosen: f.chosen[seat] ?? null, passTo: to, passFrom: from, taken: f.taken, seats: f.seats, left: f.left ?? null };
 }
 
 // ------------------------------------------------------------------------------------- the end of a turn
@@ -644,12 +800,13 @@ function endTurn(C, st) {
   startTurn(C, st);
 }
 
-/** The start of a turn: its events, then the lots on offer. */
+/** The start of a turn: its events, then the lots on offer, then (if the campaign has it) the dealers' fair. */
 function startTurn(C, st) {
   st.lotFilter = null;
   runEvents(C, st);
   drawLots(C, st);
   st.vogue = vogue(C, st);
+  if (st.setup.fair) dealFair(C, st);
 }
 
 function commissioned(C, st) {

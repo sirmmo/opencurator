@@ -5,8 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame, createEngine, CampaignError } from '../src/index.js';
-import { CAMPAIGN_STRATEGIES, playCampaign } from '../src/simulate-campaign.js';
-import { createCampaignTable, tableFrom, follow, pickRng } from '../src/table.js';
+import { CAMPAIGN_STRATEGIES, CAMPAIGN_FAIR, playCampaign } from '../src/simulate-campaign.js';
+import { createCampaignTable, tableFrom, follow, pickRng, roomCommand, STORE_AT } from '../src/table.js';
+import { fairPickNo } from '../src/campaign.js';
 
 const VOCAB = { a: [['x', 'X'], ['y', 'Y'], ['z', 'Z']], place: [['home', 'Home'], ['near', 'Near'], ['far', 'Far']] };
 // 240 works, made from 1400 to 1639: the campaign runs 1500-1530, so some are not made yet.
@@ -518,4 +519,214 @@ test('together: a curator alone at a table plays exactly as the solo campaign do
   const t = createCampaignTable({ campaign: c }, { seed: 'alone', players: ['careful-1'], humans: [], computer: 'careful' });
   while (!t.over) t.step();
   assert.equal(c.fingerprint(t.st), c.fingerprint(solo));
+});
+
+// ------------------------------------------------------------------------------------- the dealers' fair
+
+test('the fair: only in a campaign that has it; a campaign without it keeps no trace of it', async () => {
+  const c = (await mini()).campaign;
+  const st = c.newCampaign({ seed: 'nofair' });
+  assert.equal(st.fair, undefined);
+  assert.equal(st.setup.fair, undefined);
+  assert.throws(() => c.apply(st, { seat: 0, type: 'fair', work: null }), /no fair/);
+  const f = c.newCampaign({ seed: 'nofair', fair: true });
+  assert.equal(f.setup.fair, true);
+  assert.ok(f.fair.open);
+});
+
+test('the fair: a hand for every museum, from works nobody holds and made by the turn\'s end', async () => {
+  const c = (await mini()).campaign;
+  const F = c.world.fair;
+  const st = c.newCampaign({ seed: 'deal', fair: true });
+  const f = st.fair;
+  assert.deepEqual(f.seats, [0, 1], 'the curator and the rival');
+  assert.equal(f.picks, F.picks);
+  const all = f.hands.flat();
+  assert.equal(all.length, f.seats.length * F.hand);
+  assert.equal(new Set(all).size, all.length);
+  const [, last] = c.turnYears(0);
+  for (const id of all) {
+    const w = c.works.get(id);
+    assert.ok((w.year_end ?? w.year) <= last, `${id} is made by ${last}`);
+    assert.equal(st.held[id], 'fair');
+    for (const m of st.museums) assert.ok(!m.store.includes(id) && !m.cells.includes(id));
+  }
+  // While the fair is on, nothing else: the fair comes first.
+  assert.throws(() => c.apply(st, { seat: 0, type: 'end' }), /fair comes first/);
+  assert.throws(() => c.apply(st, { seat: 0, type: 'bid', lot: 0, amount: st.lots[0].reserve }), /fair comes first/);
+  // But the storeroom's works may be hung: the plan the picks are judged on.
+  c.apply(st, { seat: 0, type: 'hang', work: st.museums[0].store[0], cell: 0 });
+  assert.ok(st.museums[0].cells[0]);
+});
+
+test('the fair: picking and paying, hung at once or stored; passing; the hands pass on; what nobody takes goes back', async () => {
+  const c = (await mini()).campaign;
+  const F = c.world.fair;
+  const st = c.newCampaign({ seed: 'pick', fair: true });
+  const m = st.museums[0];
+  const v = c.fairView(st, 0);
+  assert.equal(v.hand.length, F.hand);
+  const a = v.hand[0];
+  assert.equal(a.price, Math.round(c.value(st, a.work) * F.markup), 'the price: its value and the dealers\' markup');
+  const money = m.money;
+  const rivalHand = st.fair.hands[1].slice();
+  c.apply(st, { seat: 0, type: 'fair', work: a.work, cell: 2 });
+  assert.equal(m.cells[2], a.work, 'hung at once');
+  assert.equal(m.money, money - a.price);
+  assert.equal(m.prov[a.work].how, 'bought');
+  assert.equal(m.prov[a.work].from, 'the dealers\' fair');
+  assert.ok(m.books.length === 0 && m.ledger.some((x) => x.k === 'fair' && x.amount === -a.price));
+  assert.equal(st.fair.pick, 1);
+  // Passed to the left: the curator now holds what the rival left (it took what it liked, or nothing).
+  const took = st.fair.taken.find((x) => x.pick === 0 && x.seat === 1).work;
+  assert.deepEqual(st.fair.hands[0], rivalHand.filter((x) => x !== took));
+  // A second pick, stored; the price is lower, the hand having been passed on once.
+  const b = c.fairView(st, 0).hand[0];
+  assert.equal(b.price, Math.round(c.value(st, b.work) * F.markup * (1 - F.discount)));
+  c.apply(st, { seat: 0, type: 'fair', work: b.work, cell: null });
+  assert.ok(m.store.includes(b.work), 'stored');
+  // A pass: nothing is paid; the works stay in the market.
+  const before = m.money;
+  const left = st.fair.hands[0].slice();
+  c.apply(st, { seat: 0, type: 'fair', work: null });
+  assert.equal(m.money, before);
+  assert.equal(st.fair.open, false, 'three picks, and the fair closes');
+  assert.ok(left.every((id) => !m.store.includes(id) && st.held[id] === undefined), 'the passed works are back in the market');
+  assert.ok(st.fair.hands.every((h) => !h.length));
+  // The rest of the turn.
+  c.apply(st, { seat: 0, type: 'end' });
+  assert.equal(st.turn, 1);
+  assert.ok(st.fair.open, 'a new fair next turn');
+  assert.equal(st.fair.dir, -1, 'passed to the right this time');
+});
+
+test('the fair: what you cannot afford you cannot take; another hand, a taken place, a second choice are refused', async () => {
+  const c = (await mini()).campaign;
+  const st = c.newCampaign({ seed: 'poor', players: ['North', 'South'], fair: true });
+  const m = st.museums[0];
+  const h = c.fairView(st, 0).hand;
+  m.money = h[0].price - 1;
+  assert.equal(c.fairView(st, 0).hand[0].ok, false);
+  assert.throws(() => c.apply(st, { seat: 0, type: 'fair', work: h[0].work, cell: null }), /costs/);
+  m.money = 100000;
+  assert.throws(() => c.apply(st, { seat: 0, type: 'fair', work: st.fair.hands[1][0], cell: null }), /not in/);
+  m.cells[0] = m.store.shift();
+  assert.throws(() => c.apply(st, { seat: 0, type: 'fair', work: h[0].work, cell: 0 }), /taken/);
+  c.apply(st, { seat: 0, type: 'fair', work: h[0].work, cell: 1 });
+  assert.equal(m.cells[1], null, 'chosen, not bought until South has chosen too');
+  assert.throws(() => c.apply(st, { seat: 0, type: 'fair', work: h[1].work, cell: null }), /chosen at this pick already/);
+  c.apply(st, { seat: 1, type: 'fair', work: null });
+  assert.equal(m.cells[1], h[0].work);
+});
+
+test('the fair: the rivals draft too, what they like while they have room and money to spare', async () => {
+  const c = (await mini()).campaign;
+  const st = c.newCampaign({ seed: 'rivals', fair: true });
+  st.museums[1].money = 100000;
+  let bought = 0;
+  while (!st.over) {
+    while (st.fair && st.fair.open) c.apply(st, { seat: 0, type: 'fair', work: null });
+    end(c, st);
+  }
+  for (const [id, p] of Object.entries(st.museums[1].prov)) if (p.from === 'the dealers\' fair') { bought++; assert.equal(c.works.get(id).tags.a, 'x', 'a work it likes'); }
+  assert.ok(bought > 0, 'the rival bought at the fair');
+});
+
+test('the fair: the year filter holds at every fair, and saves replay exactly', async () => {
+  const c = (await mini()).campaign;
+  const st = c.newCampaign({ seed: 'years', fair: true });
+  let k = 0;
+  while (!st.over) {
+    const [, last] = c.turnYears(st.turn);
+    for (const id of st.fair.hands.flat()) assert.ok(c.works.get(id).year <= last);
+    while (st.fair.open) {
+      const h = c.fairView(st, 0).hand.find((x) => x.ok);
+      const cell = st.museums[0].cells.indexOf(null);
+      c.apply(st, { seat: 0, type: 'fair', work: k++ % 3 && h ? h.work : null, cell: cell >= 0 && k % 2 ? cell : null });
+    }
+    end(c, st);
+  }
+  assert.ok(Object.values(st.museums[0].prov).some((p) => p.from === 'the dealers\' fair'));
+  const again = c.load(JSON.parse(JSON.stringify(c.save(st))));
+  assert.equal(c.fingerprint(again), c.fingerprint(st));
+});
+
+test('the fair at a table: picks wait for the step; the clock picks; a late pick is refused; mixed logs replay alike', async () => {
+  const e = await mini();
+  const c = e.campaign;
+  const setup = { seed: 'fair-table', players: ['North', 'South', 'East'], humans: [0, 1, 2], rivals: 1, fair: true, computer: 'careful' };
+  const t = createCampaignTable(e, setup);
+  const { st } = t;
+  assert.ok(t.atFair);
+  assert.deepEqual(st.fair.seats, [0, 1, 2, 3]);
+  const h0 = st.fair.hands[0].slice();
+  const no = fairPickNo(st);
+  assert.ok(t.command({ op: 'hang', faction: 0, work: h0[0], at: 1, turn: no }).ok);
+  assert.ok(t.command({ op: 'hang', faction: 0, work: h0[1], at: STORE_AT, turn: no }).ok, 'a change of mind');
+  assert.ok(t.command({ op: 'hang', faction: 1, work: '', at: STORE_AT, turn: no }).ok, 'a pass');
+  assert.match(t.command({ op: 'hang', faction: 2, work: h0[2], at: 0, turn: no }).error, /not in/);
+  assert.equal(st.museums[0].store.includes(h0[1]), false, 'nothing is bought before the step');
+  const r = t.step();
+  assert.equal(r.fair, true);
+  assert.deepEqual(r.picks.filter((x) => x.seat < 3).map((x) => [x.seat, x.how]), [[0, 'chosen'], [1, 'chosen'], [2, 'clock']]);
+  assert.ok(st.museums[0].store.includes(h0[1]));
+  assert.equal(r.picks[1].work, null);
+  assert.match(t.command({ op: 'hang', faction: 0, work: st.fair.hands[0][0], at: STORE_AT, turn: no }).error, /another pick/);
+  assert.deepEqual(roomCommand(st, 0, { type: 'fair', work: null }), { op: 'hang', work: '', at: STORE_AT, turn: fairPickNo(st) });
+  // The rest: picks, passes, the clock, a seat to the computer and back; then other commands.
+  const fps = [t.fingerprint()];
+  let k = 0;
+  while (!t.over) {
+    if (t.atFair) {
+      const v = c.fairView(st, 0);
+      const x = v.hand.find((y) => y.ok);
+      if (x && k % 2) t.command({ ...roomCommand(st, 0, { type: 'fair', work: x.work, cell: null }), faction: 0 });
+      if (k % 3 === 0) t.command({ ...roomCommand(st, 1, { type: 'fair', work: null }), faction: 1 });
+    } else {
+      const m = st.museums[0];
+      if (m.store.length && m.cells.includes(null)) t.command({ op: 'hang', faction: 0, work: m.store[0], at: m.cells.indexOf(null) });
+      if (st.lots.length) t.command({ op: 'bid', faction: 1, lot: 0, amount: st.lots[0].reserve });
+    }
+    if (k === 4) t.command({ op: 'release', faction: 2 });
+    if (k === 9) t.command({ op: 'claim', faction: 2 });
+    t.step();
+    fps.push(t.fingerprint());
+    k++;
+  }
+  assert.equal(k + 1, 6 * 4, 'every turn three picks at the fair, then the turn');
+  const u = createCampaignTable(e, setup);
+  const seen = [];
+  for (const x of t.log) { follow(u, x); if (x.op === 'step') seen.push(u.fingerprint()); }
+  assert.deepEqual(seen, fps);
+  assert.equal(tableFrom(e, JSON.parse(JSON.stringify(t.save()))).fingerprint(), t.fingerprint());
+  // A table without the fair: the same as ever (no trace of the fair in its fingerprint or setup).
+  const plain = createCampaignTable(e, { seed: 'fair-table', players: ['North'] });
+  assert.equal(plain.save().setup.fair, undefined);
+});
+
+test('the fair: one curator at a table plays exactly as the solo campaign with the fair does', async () => {
+  const c = (await mini()).campaign;
+  const solo = c.newCampaign({ seed: 'fair-alone', players: ['careful-1'], timeline: 'history', fair: true });
+  while (!solo.over) {
+    if (solo.fair.open) { c.apply(solo, { seat: 0, type: 'fair', ...CAMPAIGN_FAIR.careful(c, solo, 0) }); continue; }
+    CAMPAIGN_STRATEGIES.careful(c, solo, 0, pickRng('fair-alone', 0, solo.turn, 'careful'));
+    c.apply(solo, { seat: 0, type: 'end' });
+  }
+  const t = createCampaignTable({ campaign: c }, { seed: 'fair-alone', players: ['careful-1'], humans: [], computer: 'careful', fair: true });
+  while (!t.over) t.step();
+  assert.equal(c.fingerprint(t.st), c.fingerprint(solo));
+  assert.equal(solo.fair.taken.length, 3 * solo.fair.seats.length, 'the last fair was held');
+});
+
+test('the fair at a table: a pick bound for a place hung meanwhile goes to the storeroom', async () => {
+  const e = await mini();
+  const t = createCampaignTable(e, { seed: 'fair-moved', players: ['North', 'South'], fair: true });
+  const { st } = t;
+  const m = st.museums[0];
+  const w = e.campaign.fairView(st, 0).hand.find((x) => x.ok).work;
+  assert.ok(t.command({ op: 'hang', faction: 0, work: w, at: 0, turn: fairPickNo(st) }).ok);
+  assert.ok(t.command({ op: 'hang', faction: 0, work: m.store[0], at: 0 }).ok, 'the storeroom\'s works may be hung during the fair');
+  t.step();
+  assert.ok(m.store.includes(w), 'bought, and stored');
+  assert.notEqual(m.cells[0], w);
 });

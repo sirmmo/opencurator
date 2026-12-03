@@ -11,6 +11,10 @@
 //   seller     buys at auction freely and sells whatever is not pulling its weight; no expeditions
 //   idle       hangs what it is given; nothing else (a baseline)
 //   nowings    careful, but never builds (to measure what wings are worth)
+//
+// At the dealers' fair (a campaign with `fair`), each strategy picks by CAMPAIGN_FAIR: the work in
+// its hand that adds most quality for its price, if it adds enough and leaves money to spare;
+// else it passes. The idle curator always passes.
 import { seedFrom, rand } from './rng.js';
 import { quality as qualityOf, planFor } from './campaign.js';
 
@@ -158,6 +162,50 @@ function wantMore(c, st, seat, slack, wing = true) {
   return coming < room + slack;
 }
 
+/**
+ * A curator's pick at the dealers' fair: the work of its hand that adds most quality for its price,
+ * hung where it adds most (or stored, when every place is hung), if the museum has room for more
+ * (counting what its expeditions and commissions will bring), it adds at least `min` and `per`
+ * quality for every £100, and it leaves `reserve`; else a pass ({ work: null }). Deterministic.
+ */
+export function fairPick(c, st, seat, { reserve = 300, min = 5, per = 3, wings = true } = {}) {
+  const v = c.fairView(st, seat);
+  const pass = { work: null, cell: null };
+  if (!v || !v.open) return pass;
+  const C = c.context;
+  const m = st.museums[seat];
+  const base = qualityOf(C, st, seat).quality;
+  const empty = m.cells.map((x, k) => (x === null ? k : -1)).filter((k) => k >= 0);
+  if (!wantMore(c, st, seat, 0, false)) return pass;   // only what fits now, with what is coming
+  let best = null;
+  for (const h of v.hand) {
+    if (!h.ok || m.money - h.price < reserve) continue;
+    let gain = 0; let cell = null;
+    if (empty.length) {
+      for (const k of empty) {
+        m.cells[k] = h.work;
+        const g = qualityOf(C, st, seat).quality - base;
+        m.cells[k] = null;
+        if (g > gain || cell === null) { gain = g; cell = k; }
+      }
+    } else gain = gainOf(c, st, seat, h.work);
+    if (gain < min || gain * 100 < per * h.price) continue;
+    const score = gain / h.price;
+    if (!best || score > best.score) best = { work: h.work, cell, score };
+  }
+  return best ? { work: best.work, cell: best.cell } : pass;
+}
+
+/** Each strategy's way at the fair. */
+export const CAMPAIGN_FAIR = {
+  idle: () => ({ work: null, cell: null }),
+  careful: (c, st, seat) => fairPick(c, st, seat, { reserve: 300, min: 5 }),
+  collector: (c, st, seat) => fairPick(c, st, seat, { reserve: 400, min: 6 }),
+  spoiler: (c, st, seat) => fairPick(c, st, seat, { reserve: 300, min: 7 }),
+  seller: (c, st, seat) => fairPick(c, st, seat, { reserve: 150, min: 3 }),
+  nowings: (c, st, seat) => fairPick(c, st, seat, { reserve: 300, min: 5, wings: false }),
+};
+
 export const CAMPAIGN_STRATEGIES = {
   idle: (c, st, seat) => {
     answerAll(c, st, seat, {});
@@ -226,9 +274,16 @@ export const CAMPAIGN_STRATEGIES = {
 
 /** Plays one campaign to the end; `strategies` is one name per curator. Returns the final state. */
 export function playCampaign(c, seed, strategies, opts = {}) {
-  const st = c.newCampaign({ seed, players: strategies.map((s, i) => `${s}-${i + 1}`), timeline: opts.timeline || 'history', rivals: opts.rivals });
+  const st = c.newCampaign({ seed, players: strategies.map((s, i) => `${s}-${i + 1}`), timeline: opts.timeline || 'history', rivals: opts.rivals, ...(opts.fair ? { fair: true } : {}) });
   const rs = strategies.map((s, i) => ({ rng: seedFrom(`${seed}/${i}/${s}`) }));
   while (!st.over) {
+    if (st.fair && st.fair.open) {
+      strategies.forEach((s, seat) => {
+        if (!st.fair.open || st.fair.chosen[seat] !== undefined) return;
+        c.apply(st, { seat, type: 'fair', ...CAMPAIGN_FAIR[s](c, st, seat, rs[seat]) });
+      });
+      continue;
+    }
     strategies.forEach((s, seat) => {
       if (st.over || st.ended[seat]) return;
       CAMPAIGN_STRATEGIES[s](c, st, seat, rs[seat]);
@@ -242,12 +297,12 @@ const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 const pct = (xs, p) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; };
 
 /** Plays `games` campaigns of each strategy, solo against the computer museums, and summarises them. */
-export function simulateCampaign(c, { games = 20, strategies = Object.keys(CAMPAIGN_STRATEGIES), seed = 'sim', timeline = 'history' } = {}) {
+export function simulateCampaign(c, { games = 20, strategies = Object.keys(CAMPAIGN_STRATEGIES), seed = 'sim', timeline = 'history', fair = false } = {}) {
   const out = [];
   for (const s of strategies) {
     const rows = [];
     for (let g = 0; g < games; g++) {
-      const st = playCampaign(c, `${seed}-${s}-${g}`, [s], { timeline });
+      const st = playCampaign(c, `${seed}-${s}-${g}`, [s], { timeline, fair });
       const f = st.final;
       const me = f.find((x) => x.seat === 0);
       const m = st.museums[0];
@@ -258,9 +313,12 @@ export function simulateCampaign(c, { games = 20, strategies = Object.keys(CAMPA
         standing: me.standing, place: me.place, quality: me.quality, visitors: me.visitors, reputation: me.reputation, money: me.money,
         works: me.works, cultures: me.cultures, wings: me.wings, spoils: me.spoils, sold: me.sold, returned: me.returned,
         firstWing: wingTurn < 0 ? null : m.books[wingTurn].year, expeditions: exps, lost: lostCards,
-        bought: st.log.filter((x) => x.type === 'bid').length, won: Object.values(m.prov).filter((p) => p.how === 'bought').length,
+        bought: st.log.filter((x) => x.type === 'bid').length, won: Object.values(m.prov).filter((p) => p.how === 'bought' && p.from !== 'the dealers\' fair').length,
         rivals: f.filter((x) => x.seat !== 0).map((x) => x.standing), best: f[0].standing, first: f[0].name,
         parts: me.parts, rankName: me.rank,
+        fair: Object.values(m.prov).filter((p) => p.from === 'the dealers\' fair').length,
+        fairSpent: m.books.reduce((a, b) => a + b.items.filter((i) => i.k === 'fair').reduce((x, i) => x - i.amount, 0), 0),
+        rivalFair: st.museums.slice(1).reduce((a, x) => a + Object.values(x.prov).filter((p) => p.from === 'the dealers\' fair').length, 0) / Math.max(1, st.museums.length - 1),
       });
     }
     const col = (k) => rows.map((x) => x[k]);
@@ -275,6 +333,7 @@ export function simulateCampaign(c, { games = 20, strategies = Object.keys(CAMPA
       firstWing: mean(rows.filter((x) => x.firstWing !== null).map((x) => x.firstWing)), withWing: rows.filter((x) => x.firstWing !== null).length / games,
       expeditions: mean(col('expeditions')), lost: mean(col('lost')), won: mean(col('won')), spoils: mean(col('spoils')), sold: mean(col('sold')), returned: mean(col('returned')),
       rivalMean: mean(rows.flatMap((x) => x.rivals)), rivalBest: mean(rows.map((x) => Math.max(...x.rivals))),
+      fair: mean(col('fair')), fairSpent: mean(col('fairSpent')), rivalFair: mean(col('rivalFair')),
     });
   }
   return out;
@@ -289,6 +348,11 @@ export function reportCampaign(results) {
     lines.push(`${r.strategy.padEnd(10)} ${f0(r.standing.mean).padStart(6)} (${f0(r.standing.p10)}-${f0(r.standing.p50)}-${f0(r.standing.p90)})`.padEnd(37)
       + ` ${`${Math.round(r.first * 100)}%`.padStart(4)} ${r.place.toFixed(1).padStart(5)} | ${f0(r.quality).padStart(7)} ${f0(r.visitors).padStart(8)} ${f0(r.reputation).padStart(5)} ${f0(r.money).padStart(6)} | ${r.works.toFixed(0).padStart(5)} ${r.cultures.toFixed(0).padStart(4)} ${r.wings.toFixed(1).padStart(5)} ${r.withWing ? `${f0(r.firstWing)} (${Math.round(r.withWing * 100)}%)` : '-'.padStart(4)}`.padEnd(0)
       + ` | ${r.won.toFixed(1).padStart(6)} ${r.expeditions.toFixed(1).padStart(5)} ${r.lost.toFixed(1).padStart(4)} ${r.spoils.toFixed(1).padStart(6)} ${r.sold.toFixed(1).padStart(4)} ${r.returned.toFixed(1).padStart(3)} | ${f0(r.rivalMean).padStart(6)} ${f0(r.rivalBest).padStart(5)}`);
+  }
+  if (results.some((r) => r.fair || r.rivalFair)) {
+    lines.push('');
+    lines.push('at the dealers\' fair (mean): works bought, money spent; works each rival bought');
+    for (const r of results) lines.push(`${r.strategy.padEnd(10)} ${r.fair.toFixed(1).padStart(5)} works, £${f0(r.fairSpent).padStart(6)} | rivals ${r.rivalFair.toFixed(1)} works each`);
   }
   lines.push('');
   lines.push('standing, by part (mean): quality + visitors + reputation + breadth + money');

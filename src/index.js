@@ -14,10 +14,10 @@ export { loadGame, GameError, buildWorld, buildGrid, checkWorks, tasteMap, DEFAU
 export { score, sequencePoints, matches, THEME_KINDS, GOAL_KINDS } from './rules.js';
 export { CommandError, STATE_VERSION, fingerprint, commandsOf, save } from './engine.js';
 export { seedFrom } from './rng.js';
-export { CampaignError, CAMPAIGN_VERSION, planFor, turnYears } from './campaign.js';
+export { CampaignError, CAMPAIGN_VERSION, planFor, turnYears, fairPickNo } from './campaign.js';
 export { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from './campaign-game.js';
 export { QUANTITIES as CAMPAIGN_QUANTITIES, passes } from './script.js';
-export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, MISSING_PICK } from './table.js';
+export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, roomCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, MISSING_PICK, MISSING_FAIR_PICK, STORE_AT } from './table.js';
 export const VERSION = '0.1.0';
 
 /** An engine for a loaded game. Its functions take and change a plain JSON state. */
@@ -85,6 +85,9 @@ export function createCampaign(game) {
     saleTerms: (st, seat, id) => K.saleTerms(C, st, seat, id),
     questions: (st, seat) => K.questions(C, st, seat),
     choose: (st, q) => K.choose(C, st, q),
+    fairPrice: (st, id) => K.fairPrice(C, st, id),
+    fairView: (st, seat) => K.fairView(C, st, seat),
+    fairPickNo: K.fairPickNo,
     available: (st) => K.available(C, st),
     assess: (st) => K.assess(C, st),
     vogue: (st) => K.vogue(C, st),

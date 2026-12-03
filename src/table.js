@@ -16,10 +16,17 @@
 // expedition...) apply as they come; at the step, each museum no person plays (a seat the computer
 // took over) plays its turn by a campaign strategy, every museum ends its turn, and the turn
 // resolves for all at once: sealed bids are opened together, expeditions arrive, history moves.
+// With the dealers' fair, each turn begins with the fair, one pick a day, as the quick game's draft:
+// each person sends the work they take from their hand and where it goes (`hang {work, at, turn}`,
+// with `at` a place or STORE_AT for the storeroom, `turn` the fair's pick number, and an empty
+// `work` to pass); nothing is bought until the step, a person may change their mind until then, and
+// at the step every museum's pick is made in seat order (the computer's for a seat it plays, the
+// careful curator's for a person the clock ran out on); the hands pass. After the last pick, the
+// next day is the rest of the turn.
 //
 // The room's commands (each a few short fields, with the seat as `faction`, which the room adds):
 //   quick game   hang {work, at, turn}   swap {a, b}
-//   campaign     hang {work, at}  rehang {work, at}  store {work}  build  bid {lot, amount}
+//   campaign     hang {work, at}  rehang {work, at}  (with the fair) hang {work, at, turn}  store {work}  build  bid {lot, amount}
 //                expedition {region, mode}  commission  lend {work}  sell {work}  give {work}
 //                answer {event, option}
 //   both         sign {name}   a person signs their seat with their name
@@ -28,7 +35,8 @@
 //                step          the day ends (only the room sends it)
 // A command the rules refuse is refused by every browser alike: { ok: false, error }.
 import { STRATEGIES } from './simulate.js';
-import { CAMPAIGN_STRATEGIES } from './simulate-campaign.js';
+import { CAMPAIGN_STRATEGIES, CAMPAIGN_FAIR } from './simulate-campaign.js';
+import { fairPickNo } from './campaign.js';
 import { seedFrom } from './rng.js';
 import { fingerprint as fp } from './engine.js';
 
@@ -38,6 +46,10 @@ export const CAMPAIGN_OPS = ['sign', 'hang', 'rehang', 'store', 'build', 'bid', 
 
 /** What the table does for a person who has not picked when the day ends. */
 export const MISSING_PICK = 'greedy';
+/** At the dealers' fair, the campaign strategy that picks for a person the clock ran out on. */
+export const MISSING_FAIR_PICK = 'careful';
+/** A fair's pick `at` this place goes to the storeroom. */
+export const STORE_AT = -1;
 
 /** A curator's name as a seat signs it: printable, trimmed, at most 24 characters. */
 export const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
@@ -202,35 +214,83 @@ export function campaignCommand(st, seat, c) {
   }
 }
 
+/** The campaign command a page makes as the room's (the inverse of campaignCommand), or null. */
+export function roomCommand(st, seat, cmd) {
+  const m = st.museums[seat];
+  switch (cmd.type) {
+    case 'hang': return { op: 'hang', work: cmd.work, at: cmd.cell };
+    case 'move': return { op: 'rehang', work: m.cells[cmd.from], at: cmd.to };
+    case 'takeDown': return { op: 'store', work: m.cells[cmd.cell] };
+    case 'build': return { op: 'build' };
+    case 'bid': return { op: 'bid', lot: cmd.lot, amount: Math.round(Number(cmd.amount) || 0) };
+    case 'expedition': return { op: 'expedition', region: cmd.region, mode: cmd.mode || 'permit' };
+    case 'commission': return { op: 'commission' };
+    case 'loan': return { op: 'lend', work: cmd.work };
+    case 'sell': return { op: 'sell', work: cmd.work };
+    case 'return': return { op: 'give', work: cmd.work };
+    case 'decide': return { op: 'answer', event: cmd.id, option: cmd.choice };
+    case 'fair': return { op: 'hang', work: cmd.work || '', at: cmd.cell ?? STORE_AT, turn: fairPickNo(st) };
+    default: return null;
+  }
+}
+
+/** A person's pick at the fair, checked as the step will make it: { work, cell } (work null: a pass). */
+function fairChoice(c, st, seat, x) {
+  if (!st.fair || !st.fair.open || x.turn !== fairPickNo(st)) throw new Error('that pick was for another pick at the fair');
+  const work = String(x.work ?? '');
+  if (!work) return { work: null, cell: null };
+  const v = c.fairView(st, seat);
+  const h = v.hand.find((y) => y.work === work);
+  if (!h) throw new Error(`${work} is not in ${st.museums[seat].name}'s hand at the fair`);
+  if (!h.ok) throw new Error(`it costs £${h.price}; the museum has £${st.museums[seat].money}`);
+  const cells = st.museums[seat].cells;
+  if (x.at === STORE_AT) return { work, cell: null };
+  if (!Number.isInteger(x.at) || x.at < 0 || x.at >= cells.length) throw new Error(`no place ${x.at}`);
+  if (cells[x.at] !== null) throw new Error(`place ${x.at} is taken`);
+  return { work, cell: x.at };
+}
+
 /**
  * A table for the campaign: two to four curators' museums in the same century, with the computer's
  * rival museums. Options: seed, players (the museums' names), humans (the seats people play),
  * timeline ('history' or 'random'), rivals (how many computer rival museums, 0 to the game's),
- * computer (the campaign strategy for a museum the computer plays for a person who left:
- * careful, collector, spoiler, seller, idle), strategies (one per seat, instead), names.
+ * fair (the dealers' fair each turn), computer (the campaign strategy for a museum the computer
+ * plays for a person who left: careful, collector, spoiler, seller, idle), strategies (one per
+ * seat, instead), names.
  */
-export function createCampaignTable(engine, { seed, players, humans = players.map((_, i) => i), timeline = 'history', rivals = undefined, computer = 'careful', strategies = null, names = null }) {
+export function createCampaignTable(engine, { seed, players, humans = players.map((_, i) => i), timeline = 'history', rivals = undefined, fair = false, computer = 'careful', strategies = null, names = null }) {
   const c = engine.campaign;
   if (!c) throw new Error('this game has no campaign');
   if (!players || !players.length) throw new Error('a campaign needs a museum');
-  const st = c.newCampaign({ seed, players, timeline, rivals });
+  const st = c.newCampaign({ seed, players, timeline, rivals, ...(fair ? { fair: true } : {}) });
   const n = players.length;
   const t = {
-    kind: 'campaign', engine, campaign: c, st, size: n,
+    kind: 'campaign', engine, campaign: c, st, size: n, fair: !!fair,
     ...seats(n, humans, computer, strategies, names),
-    /** What the last step did: { turn, year, cards } (the timeline's new cards). */
+    /** Each seat's pick at the fair this day, until the step: { work, cell } (work null: a pass), or null. */
+    fairChosen: new Array(n).fill(null),
+    /** What the last step did: { turn, year, cards } (the timeline's new cards); at the fair { turn, year, fair, pick, picks: [{ seat, work, price, cell, how }] }. */
     last: null,
     get over() { return st.over; },
+    /** Whether the fair is on now: the day is a pick at the fair. */
+    get atFair() { return !!(st.fair && st.fair.open); },
     isComputer: (seat) => !t.humans.has(seat),
     nameOf: (seat) => t.names[seat] || st.museums[seat].name,
-    command: (x) => run(t, x, (seat, y) => { c.apply(st, campaignCommand(st, seat, y)); }),
+    /** Whether a seat has chosen its pick at the fair this day. */
+    hasChosen: (seat) => !!t.fairChosen[seat],
+    command: (x) => run(t, x, (seat, y) => {
+      if (y.op === 'hang' && y.turn !== undefined) t.fairChosen[seat] = fairChoice(c, st, seat, y);
+      else c.apply(st, campaignCommand(st, seat, y));
+    }),
     /**
-     * Ends the turn for everyone: museums the computer plays for a person take their turn, then
+     * Ends the day for everyone. At the fair: every museum's pick is made, in seat order, and the
+     * hands pass. Else the turn: museums the computer plays for a person take their turn, then
      * every museum ends it, in seat order, and it resolves once for all.
      */
     step() {
       t.log.push({ op: 'step' });
       if (st.over) return null;
+      if (st.fair && st.fair.open) return t.fairStep();
       const report = { turn: st.turn, year: st.year, from: st.cards.length, cards: [] };
       for (let seat = 0; seat < n; seat++) {
         if (t.humans.has(seat) || st.ended[seat]) continue;
@@ -243,9 +303,37 @@ export function createCampaignTable(engine, { seed, players, humans = players.ma
       t.last = report;
       return report;
     },
-    fingerprint: () => fp({ st, humans: [...t.humans].sort((a, b) => a - b), names: t.names }),
+    /** A pick at the fair for everyone: the people's choices, the computer's, the clock's. */
+    fairStep() {
+      const f = st.fair;
+      const report = { turn: st.turn, year: st.year, fair: true, pick: f.pick, picks: [] };
+      const from = f.taken.length;
+      const how = new Map();
+      for (const seat of f.seats) {
+        if (seat >= n || st.museums[seat].rival) continue;
+        let ch = t.humans.has(seat) ? t.fairChosen[seat] : null;
+        let h = 'chosen';
+        if (!ch) {
+          h = t.humans.has(seat) ? 'clock' : 'computer';
+          const s = h === 'clock' ? MISSING_FAIR_PICK : t.strategies[seat];
+          ch = (CAMPAIGN_FAIR[s] || CAMPAIGN_FAIR.careful)(c, st, seat, pickRng(st.seed, seat, fairPickNo(st), s));
+        }
+        how.set(seat, h);
+        // A place hung since the choice: the work goes to the storeroom; a work it cannot pay for now: a pass.
+        try { c.apply(st, { seat, type: 'fair', work: ch.work, cell: ch.cell }); } catch {
+          try { c.apply(st, { seat, type: 'fair', work: ch.work, cell: null }); } catch { c.apply(st, { seat, type: 'fair', work: null, cell: null }); }
+        }
+      }
+      report.picks = f.taken.slice(from).map((x) => ({ ...x, how: how.get(x.seat) || 'rival' }));
+      report.cards = [];
+      t.fairChosen = t.fairChosen.map(() => null);
+      t.last = report;
+      return report;
+    },
+    /** The state's fingerprint, with the table's own (who plays, the names; at the fair, the picks chosen). */
+    fingerprint: () => fp({ st, humans: [...t.humans].sort((a, b) => a - b), names: t.names, ...(fair ? { fair: t.fairChosen } : {}) }),
     streamOf: (seat) => t.log.filter((x) => x.faction === seat),
-    save: () => ({ kind: 'campaign', setup: { seed, players, humans: [...humans], timeline, rivals, computer, strategies, names }, log: t.log.slice() }),
+    save: () => ({ kind: 'campaign', setup: { seed, players, humans: [...humans], timeline, rivals, computer, strategies, names, ...(fair ? { fair: true } : {}) }, log: t.log.slice() }),
   };
   return t;
 }

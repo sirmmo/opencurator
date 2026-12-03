@@ -5,8 +5,9 @@
 // Strategies: random, greedy, goals, planner (see src/simulate.js).
 //
 // The long campaign: node tools/simulate.mjs <game folder> --campaign [--games 20]
-//        [--strategies careful,collector,spoiler,seller,idle,nowings] [--timeline history|random]
-// plays solo campaigns of each strategy against the game's computer museums (src/simulate-campaign.js).
+//        [--strategies careful,collector,spoiler,seller,idle,nowings] [--timeline history|random] [--fair]
+// plays solo campaigns of each strategy against the game's computer museums (src/simulate-campaign.js);
+// --fair holds the dealers' fair every turn.
 import { writeFileSync } from 'node:fs';
 import { engineFromDir } from '../src/node.js';
 import { simulate, report, STRATEGIES } from '../src/simulate.js';
@@ -25,8 +26,9 @@ if (args.includes('--campaign')) {
   const strategies = opt('strategies', Object.keys(CAMPAIGN_STRATEGIES).join(',')).split(',');
   for (const s of strategies) if (!CAMPAIGN_STRATEGIES[s]) { console.error(`no campaign strategy ${s}: ${Object.keys(CAMPAIGN_STRATEGIES).join(', ')}`); process.exit(2); }
   const games = Number(opt('games', 20));
-  const res = simulateCampaign(engine.campaign, { games, strategies, seed: opt('seed', 'sim'), timeline: opt('timeline', 'history') });
-  console.log(`${engine.world.name}, the campaign: ${games} campaigns per strategy, ${opt('timeline', 'history')} timeline${Object.keys(params).length ? `, with ${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}\n`);
+  const fair = args.includes('--fair');
+  const res = simulateCampaign(engine.campaign, { games, strategies, seed: opt('seed', 'sim'), timeline: opt('timeline', 'history'), fair });
+  console.log(`${engine.world.name}, the campaign: ${games} campaigns per strategy, ${opt('timeline', 'history')} timeline${fair ? ', the dealers\' fair every turn' : ''}${Object.keys(params).length ? `, with ${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}\n`);
   console.log(reportCampaign(res));
   console.log(`\n(${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   const json = opt('json', null);

@@ -34,6 +34,7 @@ export const CAMPAIGN_DEFAULTS = {
   rivals: { stipend: 150, buy: 0.5, wing_margin: 1.5, bid: 1 },
   taste: { decay: 0.08, diffuse: 0.15, origin: 2, jitter: 1, exhibit: 0.02, steps: 1 },
   final: { quality: 1, visitors: 0.01, reputation: 2, breadth: 3, money: 0.02 },
+  fair: { hand: 4, picks: 3, markup: 1.6, discount: 0.15, taste: 0.5, rivals: 1, rival_margin: 2, rival_reserve: 400 },
 };
 
 /** The units the engine puts in the campaign's GlassBox state, each turn, for rules to apply to. */

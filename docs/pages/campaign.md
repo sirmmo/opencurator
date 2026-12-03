@@ -16,6 +16,7 @@ The curator acts, in any order and as often as the money allows, then ends the t
 | `commission` | a new work, delivered next turn |
 | `loan { work }`, `sell { work }`, `return { work }` | lend, sell, or give back a work taken as spoils |
 | `decide { id, choice }` | answers a question an event asked (a request for return, an offer) |
+| `fair { work, cell }` | a pick at the dealers' fair (below): `cell` a place, or null for the storeroom; `work` null to take nothing |
 | `end` | the turn resolves when every curator has ended |
 
 The turn then resolves, in this order: unanswered questions take their `default` answer; the auction; commissions; loans (fees, and works coming home); expeditions move; the computer museums act; the season's economy and one GlassBox tick. Then the next turn begins with its events and its lots.
@@ -79,6 +80,22 @@ Wunderkammer's odds at the start, from Western Europe:
 ## The market
 
 Each turn `lots` works are offered at auction, drawn from those nobody holds (an event can steer them: `do lot culture=egyptian`). Each has an estimate (its value) and a reserve (`reserve` × the estimate). Every computer museum has a ceiling for it, drawn when the lot is: the estimate × (`interest` + `like` × the tags it likes) × (1 ± `jitter`). Bids are sealed; the highest wins and pays the second-highest bid plus `increment` × the estimate, or the reserve. The page shows who in the room is keen, and the odds a bid would carry it, from the ceilings' spread, not their values. A **sale** brings `share` × the value now (`spoils_share` for a work taken as spoils or contested), costs `rep` reputation, and the work goes to the computer museum that likes it most and can pay, or into private hands. A **loan** brings `fee` × the value each turn for `turns` turns, `rep` reputation, `fame` renown; lenders want `min_reputation`, and at most `slots` works are out. A **commission** costs `cost` and brings, next turn, a work made in the last `window` years; Wunderkammer's data stops at 1750, so after 1780 it stands in with one of the dataset's latest works (made from `latest` on).
+
+## The dealers' fair
+
+A campaign may be founded with the fair (`newCampaign({ ..., fair: true })`; the setup then says `fair = true`, and a campaign without it keeps no trace of it, so its seeds and saves play exactly as before). Each turn then opens, after the events and the lots are drawn, with a draft, the quick game's in the campaign:
+
+- **The market.** The dealers deal every museum at the fair a hand of `hand` works: the curators', and the rivals' too when `rivals` is 1. The works are drawn from those nobody holds and made by the end of the turn (the year filter, as everywhere), each the likelier the more the public at the world's home likes it: its weight is 1 + `taste` × the taste maps' sum for its tags there.
+- **Picking.** Every museum takes one work from its hand at once, or nothing (a pass). A curator says where it goes: a place on the plan (hung at once) or the storeroom. The picks are made together when every curator has chosen, in seat order; then the hands pass on (to the left in even turns, to the right in odd ones), for `picks` picks. What nobody takes goes back to the market when the fair closes.
+- **Paying.** A work costs its value (fame, the taste at home, the market's prices, as everywhere) × `markup`, less `discount` for each time its hand has been passed on: the leftovers are cheaper. A pick is paid at once, and what the museum cannot pay for it cannot take. The work's provenance says it was bought at the fair, with its price.
+- **The rivals** take the work of their hand they like most (by their liked tags, then fame) while they have an empty place, at least `rival_margin` times its price and `rival_reserve` to spare.
+- **Meanwhile.** While the fair is on, a museum may only hang what its storeroom holds (free, and the plan its picks are judged on); a pick bound for a place hung meanwhile goes to the storeroom. Then the rest of the turn.
+
+`fairView(st, seat)` gives a museum's hand with each work's price (and whether it can pay), its choice, where its hand goes and comes from, and the picks made so far; `fairPrice(st, work)` the price now. The simulator's strategies pick with `CAMPAIGN_FAIR`: the work of the hand that adds most quality for its price, hung where it adds most, if the museum has room for it (counting what its expeditions and commissions will bring), it adds at least a few points and a few for every £100, and it leaves money to spare; otherwise they pass.
+
+Wunderkammer's fair: hands of 4, three picks, a markup of 1.6 and 15% off for each pass (the third pick at 1.6 × 0.85² ≈ 1.16 × the value), taste 0.5, the rivals drafting with twice the price and £400 to spare. A work there costs about £120 to £400.
+
+<!-- file:fair-balance -->
 
 ## Provenance and reputation
 
@@ -166,6 +183,10 @@ Wunderkammer, 20 campaigns each, the historical timeline:
 And the randomised timeline:
 
 <!-- file:sim-campaign-random -->
+
+With the dealers' fair every turn (the historical timeline):
+
+<!-- file:sim-campaign-fair -->
 
 <!-- file:campaign-balance -->
 
