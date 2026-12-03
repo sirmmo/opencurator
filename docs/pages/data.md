@@ -1,18 +1,24 @@
 # The artworks dataset
 
-OpenCurator games draw their cards from one dataset: about 2,000 works of art and nature made by
-1750 (the builder can grow it to 3,000 or more without reshuffling it), each with a title, maker, date, holding museum, credit line, a small public-domain image, and
-exactly one tag in each of six facets (type, culture, era, place, subject, material). The builder
-lives in `tools/dataset/` (see its `README.md`); its output goes to the game's `data/` folder:
+OpenCurator games draw their cards from one dataset in two sets. The **classic set**: about 2,000
+works of art and nature made by 1750 (the builder can grow it to 3,000 or more without reshuffling
+it), each with a title, maker, date, holding museum, credit line, a small public-domain image, and
+exactly one tag in each of six facets (type, culture, era, place, subject, material). The **modern
+set** ([below](#the-modern-set-after-1750)): works begun after 1750, for a long campaign that runs
+to the present, those made by about 1925 with public-domain images, and later works, still in
+copyright, as **data-only** records with no image at all. Every work, of either set, has a
+[provenance](#provenance). The builder lives in `tools/dataset/` (see its `README.md`); its output
+goes to the game's `data/` folder:
 
 | File | Contents |
 | --- | --- |
-| `artworks.json` | `{ version, built, vocabulary, sources, works }`, one work per line, sorted by id |
-| `img/<id>.webp` | one image per work, about 320 px on the long side |
+| `artworks.json` | the classic set: `{ version, built, vocabulary, sources, works }`, one work per line, sorted by id, with the classic vocabulary. What a game of works made by 1750 (Wunderkammer's quick game and first campaign) loads; the modern set does not change it |
+| `artworks-long.json` | both sets, the same shape, with the long vocabulary (the classic values, then the additions): for the long campaign |
+| `img/<id>.webp` | one image per work that has one, about 320 px on the long side (none for data-only works) |
 | `CREDITS.md` | the institutions and their licences, then one line per work |
 | `stats.json` | counts per facet value and per source, reference coverage, sizes |
 | `raw/<id>.json` | the source's own published record of the work, compact JSON |
-| `export/wunderkammer-artworks.csv`, `.json` | the open-data export: one row per work, every field below, tags flattened |
+| `export/wunderkammer-artworks.csv`, `.json` | the open-data export: one row per work of both sets, every field below, tags and provenance flattened |
 
 Each work has these fields:
 
@@ -20,7 +26,7 @@ Each work has these fields:
 | --- | --- | --- |
 | `id` | `met-436535`, `aic-27992`, `wd-Q12418`, `rijks-SK-A-4878` | source prefix and the source's own id |
 | `title`, `maker`, `date` | `Wheat Field with Cypresses`, `Vincent van Gogh`, `ca. 1650` | as the source writes them; `maker` is `unknown` when there is none |
-| `year`, `year_start`, `year_end` | `1650`, `1645`, `1655` | integers, negative for BCE; `year` is the middle of the range and sets the era; `year_end` is never after 1750 |
+| `year`, `year_start`, `year_end` | `1650`, `1645`, `1655` | integers, negative for BCE; `year` is the middle of the range and sets the era; in the classic set `year_end` is never after 1750, in the modern set `year_start` is never before 1751 |
 | `tags` | `{ "type": "painting", ... }` | one vocabulary id per facet |
 | `medium` | `Oil on canvas` | the source's medium text, at most 120 characters |
 | `museum`, `credit` | `The Metropolitan Museum of Art`, `Bequest of ...` | holding institution (for Wikidata works its collection, `P195`) and its credit line (may be empty) |
@@ -29,9 +35,12 @@ Each work has these fields:
 | `source`, `source_url` | `met`, the record's page | `met`, `aic`, `wikidata` or `rijksmuseum`; the object's page at the Met, the AIC or the Rijksmuseum, or the Wikidata item |
 | `qid` | `Q18689458` | the work's Wikidata item: from the Met's CSV, or looked up by `P3634` (Met object ID), `P4610` (ARTIC artwork ID), `P217` + `P195` Rijksmuseum; else empty |
 | `maker_qid`, `maker_ulan`, `maker_viaf` | `Q5582`, `500115588`, `9854560` | the maker's Wikidata item, Getty ULAN id and VIAF id, from the source (the Met's artist links, the Rijksmuseum's person links, Wikidata `P170`) or from the work's item (`P170`, then the maker's `P245` and `P214`); empty for unknown makers |
-| `image`, `image_url`, `image_page` | `img/met-436535.webp` | the local file, the URL it was made from, and the image's page (the Commons file page, or the museum's object page) |
-| `image_licence`, `image_credit` | `CC0`, `The Metropolitan Museum of Art, Open Access (CC0)` | as the source states it: `CC0`, `Public domain` or `Public Domain Mark` |
+| `image`, `image_url`, `image_page` | `img/met-436535.webp` | the local file, the URL it was made from, and the image's page (the Commons file page, or the museum's object page); for a data-only work `image` is `null` and the others are empty |
+| `image_licence`, `image_credit` | `CC0`, `The Metropolitan Museum of Art, Open Access (CC0)` | as the source states it: `CC0`, `Public domain` or `Public Domain Mark`; empty without an image |
 | `source_place`, `source_culture`, `source_medium`, `source_type` | `Iran, Kashan`; `Persian`; `Stonepaste`; `Bowl; Ceramics` | the source's own words before normalisation (place, culture and style, medium, object name and classification) |
+| `set` | `classic` | `classic` (made by 1750) or `modern` (begun after 1750) |
+| `rights`, `rights_reason` | `in copyright`, `Henri Cartier-Bresson died in 2004: ...` | `public domain` for every work with an image; `in copyright` for a data-only work, with the reason it has no image |
+| `provenance` | `{ "text": "...", "from": "credit line", "flags": ["excavated"], "claim": null }` | see [Provenance](#provenance); in the exports `provenance_text`, `provenance_from`, `provenance_flags` (separated by `; `), `provenance_claim`, `provenance_claim_url` |
 
 ### Raw records
 
@@ -115,6 +124,98 @@ Empire, Iran, the Mughal Empire or the Mamluk Sultanate. Culture evidence comes 
 (`P2596`), the country of origin (`P495`), the maker's citizenship (`P27` of `P170`) and the
 language of the text (`P407`). About a quarter of the images found are rejected for their licence.
 
+## The modern set (after 1750)
+
+A long campaign, from 1750 to the present, needs the works its years made. They come from the same
+four sources, through their own queries (the `--set long` build, below), mapped with the same rules
+and a few more (only for works made after 1750: the classic set maps exactly as before), and
+chosen with their own balance. They are of two kinds.
+
+**With images, made by about 1925.** Works begun in 1751 or later and ended by 1930, that the
+source marks public domain and has a picture of: the Met's photographed public-domain objects (per
+department, with searches for the century's own stories: world's fairs and expositions, the
+Centennial Exhibition, daguerreotypes, Japonisme, posters, clocks and globes, Oceania, Native
+American, Russian, African, Mexican and Peruvian works), the AIC's public-domain works with an image
+in ten departments, the Rijksmuseum's (paintings, its nineteenth-century photographs, prints and
+posters, Japanese prints, design, silver and porcelain, ship models, and the objects from the
+former Dutch colonies whose provenance it publishes), and Wikidata items with a public-domain
+Commons image (photographs, posters, works shown at the world's fairs of 1851, 1855, 1867, 1876,
+1893 and 1900, scientific instruments, naturalia, and works whose country of origin or culture is
+in Oceania, Latin America, Russia, Africa, South, Southeast, East and West Asia or North America).
+
+**The 70-year rule.** Besides its source's public-domain mark, a work gets an image only if its
+maker, when known, died at least 70 full years before the build year (in 2026: in 1955 or
+earlier): the Met's `Artist End Date`, the AIC's artist dates, or the maker's date of death on
+Wikidata (`P570`, looked up for the chosen works whose source gives none). Some sources mark works
+public domain under United States rules (published before 1931) whose makers died later; those are
+left out, not shown without an image.
+
+**Data-only, in copyright.** Notable works begun in 1926 or later that their source does not mark
+public domain: the Met's (highlights, timeline works and works on view, from its CC0 CSV), the
+AIC's (boosted or on view; its API data is CC0), and Wikidata items in the collections of modern and
+contemporary art museums on every continent (MoMA, Tate, the Guggenheim, the Stedelijk, the Reina
+Sofía, the Centre Pompidou, Moderna Museet, the Tretyakov and the Russian Museum, the Museo de Arte
+Moderno, MALBA, MASP, Te Papa, the National Gallery of Australia, Zeitz MOCAA, the Fukuoka Asian Art
+Museum and others), and photographs, posters, chairs, architectural models and installations in
+any collection. Wikidata items whose copyright status (`P6216`) is public domain are left out. A
+data-only work has every field but the image: `image` is `null`, the image fields are empty,
+`rights` is `in copyright`, and `rights_reason` says why, from the maker's death (`Artist End
+Date` in the Met's CSV, the AIC's artist dates, `P570` of the maker on Wikidata): "X died in 1973:
+the work is in copyright in most countries until 1 January 2044 (70 years after the maker's
+death)", or, when that is not known or the maker died long ago, that the source does not mark it
+public domain. No image of a data-only work is ever requested, stored or packed, not even a
+thumbnail; their raw records are kept without image links. A game shows them as an empty frame,
+"Image in copyright · see it at" the museum, linked to the museum's page.
+
+The modern set's mapping differs in a few ways. A work must begin after 1750 (so that no work is in
+both sets); its date range may be at most 50 years wide (100 for African, Mesoamerican, Andean,
+Southeast Asian, Oceanic and Native North American works); the new types, cultures, places,
+subjects and materials below are tried first. Its balance:
+
+| | With images | Data-only |
+| --- | ---: | ---: |
+| target (`--target`, `--data-target`) | 1,100 | 400 |
+| floors (type, culture, place, era, subject, material) | 40, 30, 30, 40, 40, 25 | 10, 12, 12, 20, 15, 10 |
+| cap per type, culture, place, era, subject, material | 15%, 8%, 20%, 40%, 25%, 20% | 15%, 8%, 25%, 50%, 30%, 30% |
+| cap per (type x culture) cell | 3% | 6% |
+| works per known maker | 4 | 2 |
+
+## Provenance
+
+Every work, of both sets, has a `provenance`: `{ text, from, flags, claim }`, for games whose
+rules care how a work reached its museum (restitution, spoils of war, excavations). It is built
+by `provenance.mjs` from the source's own words only.
+
+- `text`: the source's provenance, verbatim, cut to 400 characters (the raw record keeps it whole).
+  From the AIC, its `provenance_text`; from the Rijksmuseum, the provenance statement of its Linked
+  Art record (AAT 300444174); from Wikidata, the item's owners (`P127`, with their years), place of
+  discovery (`P189`) and significant events (`P793`). The Met publishes no provenance in its open
+  data, so a Met work's text is its credit line, as is any work's whose source gives no
+  provenance.
+- `from`: where the text comes from: `provenance (AIC provenance_text)`, `provenance (Rijksmuseum
+  provenance statement)`, `provenance (Wikidata statements P127, P189, P793)`, `credit line`, or
+  empty.
+- `flags`: from a fixed list, each set only when the text itself says so. They are hints for game
+  rules, never findings: a work whose source says nothing has none, and no flag is ever set from a
+  culture, a date or a museum alone.
+
+| Flag | Set when the text |
+| --- | --- |
+| `colonial-era-acquisition` | names a colonial context: a punitive or military expedition (Benin, Bali, Lombok, Aceh, Magdala, Kumasi, Dahomey, Lhasa), a colonial administration, army or officer, a colonial territory (the Congo Free State, the Dutch East Indies, French West Africa, ...), the Summer Palace, the Boxer uprising; or ties a Benin work to 1897 (below). War booty alone is not enough |
+| `wartime-displacement` | has, in one step of the provenance (between two semicolons), a seizure, confiscation, looting, forced sale or a Nazi-era agency (the ERR, the Linz Sonderauftrag, a collecting point) and a year from 1933 to 1945 |
+| `excavated` | says the work was excavated or unearthed, came from a division of finds or an archaeological expedition, or from the Egypt Exploration Fund. (Wikidata's place of discovery, `P189`, is kept in the text but is not enough: manuscripts are "discovered" in monastery libraries) |
+| `restituted` | says it was restituted, returned to the heirs, or repatriated |
+| `unknown-gaps` | (a provenance text, not a credit line) admits a gap: "whereabouts unknown", "unknown owner", "gap in the provenance", "unknown until" |
+
+- `claim`: `null`, or a publicly known claim or return that the work's own text ties it to, with a
+  source URL: `benin-1897` (an African work whose text names Benin and 1897 or the punitive
+  expedition: Nigeria and the Oba of Benin ask for the return of the objects taken in 1897;
+  <https://digitalbenin.org/>), `nagpra` (a text that names the Native American Graves Protection
+  and Repatriation Act; <https://www.nps.gov/subjects/nagpra/index.htm>).
+
+The counts of each flag, per set, are in the [final counts](#final-counts) and in `stats.json`
+(`provenance`).
+
 ## How works are chosen
 
 ### Dropped records
@@ -126,9 +227,9 @@ A record is dropped when:
 - it has no date, or the date range is too wide to give an era (more than 200 years for works after
   1000, 500 before, 1000 before 1000 BCE; two and a half times that for African, American and
   Southeast Asian works, which museums date more broadly);
-- it ends after 1750;
-- any facet cannot be mapped with confidence (a wooden box has no type in the vocabulary; a work
-  from Oceania or North America has no culture);
+- it ends after 1750 (the classic set) or begins by 1750 (the modern set);
+- any facet cannot be mapped with confidence (a wooden box has no type in the vocabulary; in the
+  classic set a work from Oceania or North America has no culture);
 - it repeats the title, maker and museum of a work already chosen;
 - its image cannot be downloaded, is not an image, or is smaller than 150 px on its long side.
 
@@ -166,7 +267,10 @@ Only the scarcest values cannot reach their floor; the counts below show which.
 
 The vocabulary is fixed in `tools/dataset/vocabulary.json` and copied into `artworks.json`; the games
 use its ids in rules and goal cards. The tables below say what the builder maps into each value
-(`mapping.mjs` has the full regular expressions; the first matching rule wins).
+(`mapping.mjs` has the full regular expressions; the first matching rule wins). The modern set adds
+values ([below](#the-long-vocabulary)), kept apart under `long` in `vocabulary.json`: `artworks.json`
+has the classic vocabulary exactly as it was, `artworks-long.json` each facet's classic values
+followed by the additions.
 
 ### Type
 
@@ -315,6 +419,39 @@ whatever their mounts.
 | `ivory` | Ivory & bone | ivory, bone, walrus, antler, tooth |
 | `natural` | Shell, horn & coral | shell, nautilus, mother-of-pearl, coral, tortoiseshell, horn, ostrich egg, coconut, amber |
 
+### The long vocabulary
+
+Only what the modern set's works need. Each rule below applies only to works made after 1750.
+
+| Facet | Id | Label | What maps here |
+| --- | --- | --- | --- |
+| type | `photograph` | Photograph | photographs by name or department, and photographic processes in the medium: daguerreotypes, ambrotypes, tintypes, salted paper, albumen, platinum, gelatin silver, carbon and chromogenic prints, cyanotypes, photogravures, cartes de visite, stereographs |
+| type | `poster` | Poster | posters and affiches (by name, or a title that says poster on a printed medium) |
+| type | `design` | Furniture & design | furniture (chairs, tables, desks, cabinets, beds), lamps and lighting, wallpaper, architectural models and maquettes, industrial design (radios, telephones, typewriters); never sword fittings |
+| culture | `american` | American | the United States and Canada, their states, provinces and cities; African American |
+| culture | `native-american` | Native North American | Native American and First Nations peoples by name (Lakota, Navajo, Hopi, Tlingit, Haida, Inuit, Cree, Haudenosaunee and many more), Plains, Northwest Coast, Pueblo |
+| culture | `latin-american` | Latin American | from 1811, Mexico, Central America, the Caribbean and South America (before then, Spanish & Portuguese as in the classic set; Maya and Andean works keep their cultures) |
+| culture | `russian` | Russian & Soviet | Russia, the Soviet Union, St Petersburg, Moscow, Ukraine, Belarus (before 1751, Byzantine & Orthodox) |
+| culture | `oceanic` | Oceanic & Australian | Polynesia, Melanesia, Micronesia, New Guinea, the Pacific islands by name, Māori, Aboriginal and Torres Strait Islander, Australia and New Zealand |
+| era | `enlightenment` | Enlightenment & Revolution | 1751 to 1815 |
+| era | `19th-century` | 19th century | 1816 to 1879 |
+| era | `turn-of-century` | Turn of the century | 1880 to 1913 |
+| era | `interwar` | Wars & interwar | 1914 to 1944 |
+| era | `postwar` | Postwar | 1945 to 1974 |
+| era | `contemporary` | Contemporary | 1975 on |
+| place | `north-america` | North America (continent `americas`) | the United States and Canada, the Arctic; home of the American and Native North American cultures |
+| place | `oceania` | Oceania (continent `oceania`, new) | the Pacific islands, Australia, New Zealand; home of the Oceanic culture |
+| subject | `abstraction` | Abstraction | works from 1900 whose title or subject terms say abstract, composition, improvisation, non-objective, suprematist, constructivist, colour field, minimalist |
+| material | `photo` | Photographic print | every photograph (so a gelatin silver print is not silver) |
+| material | `plastic` | Plastics & synthetics | plastic, acrylic sheet, Plexiglas, Lucite, polyester, polyethylene, polyurethane, PVC, vinyl, fibreglass, epoxy, Bakelite, celluloid, nylon, latex, rubber, foam, melamine, Formica, synthetic resin |
+
+Also only after 1750: concrete, cement and terrazzo are stone; stainless, tubular and chromed
+steel are iron & steel. The Caribbean is mapped to Mexico & Central America, Brazil and the
+Southern Cone to South America. Two places have new neighbours (`place_edges` under `long`):
+North America with Western Europe, Mexico & Central America, East Asia and Oceania; Oceania with
+Southeast Asia, North America and South America. A game that uses the long vocabulary needs these
+regions (and the `oceania` continent) in its own configuration.
+
 ## Images
 
 Images are downloaded small where the source allows it (the Met's `primaryImageSmall`, IIIF at
@@ -329,128 +466,171 @@ The tables below are written by the builder at the end of every build (`docs/dat
 holds the same counts as plain text).
 
 <!-- counts:start -->
-Built 2026-12-02: **2000 works** (Art Institute of Chicago 534, The Metropolitan Museum of Art 1119, Rijksmuseum 46, Wikidata and Wikimedia Commons 301).
-Images: 24.7 MB in total, 12.7 KB on average; artworks.json: 2.07 MB; raw records: 4.1 MB.
+Built 2026-12-03: **3482 works**, 2000 in the classic set and 1482 in the modern set (1100 with images, 382 data-only). Sources: Art Institute of Chicago 923, The Metropolitan Museum of Art 1954, Rijksmuseum 109, Wikidata and Wikimedia Commons 496.
+Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB; artworks-long.json: 4.27 MB; raw records: 7.5 MB.
 
 | Reference | Works |
 | --- | ---: |
-| `qid` | 1146 |
-| `accession` | 1960 |
-| `museum_url` | 139 |
-| `maker_qid` | 578 |
-| `maker_ulan` | 494 |
-| `maker_viaf` | 533 |
+| `qid` | 1764 |
+| `accession` | 3408 |
+| `museum_url` | 223 |
+| `maker_qid` | 1197 |
+| `maker_ulan` | 1025 |
+| `maker_viaf` | 1089 |
+
+### Provenance counts
+
+| Provenance | Classic | Modern | All |
+| --- | ---: | ---: | ---: |
+| the source's provenance text | 429 | 288 | 717 |
+| credit line only | 1335 | 1014 | 2349 |
+| flag `colonial-era-acquisition` | 1 | 1 | 2 |
+| flag `wartime-displacement` | 1 | 1 | 2 |
+| flag `excavated` | 1 | 0 | 1 |
+| flag `restituted` | 0 | 2 | 2 |
+| flag `unknown-gaps` | 3 | 6 | 9 |
+| claim `benin-1897` | 1 | 1 | 2 |
 
 ### Type counts
 
-| Value | Label | Works |
-| --- | ---: | ---: |
-| `painting` | Painting | 286 |
-| `sculpture` | Sculpture | 300 |
-| `drawing` | Drawing & print | 106 |
-| `textile` | Textile | 126 |
-| `ceramic` | Ceramics & glass | 300 |
-| `metalwork` | Metalwork & jewellery | 162 |
-| `coin` | Coin & medal | 118 |
-| `book` | Manuscript & book | 273 |
-| `instrument` | Musical instrument | 61 |
-| `naturalia` | Natural specimen | 35 |
-| `scientific` | Scientific object | 77 |
-| `arms` | Arms & armour | 156 |
+| Value | Label | Classic | Modern, images | Modern, data-only |
+| --- | ---: | ---: | ---: | ---: |
+| `painting` | Painting | 286 | 165 | 60 |
+| `sculpture` | Sculpture | 300 | 78 | 52 |
+| `drawing` | Drawing & print | 106 | 119 | 33 |
+| `textile` | Textile | 126 | 86 | 60 |
+| `ceramic` | Ceramics & glass | 300 | 51 | 31 |
+| `metalwork` | Metalwork & jewellery | 162 | 53 | 10 |
+| `coin` | Coin & medal | 118 | 46 | 2 |
+| `book` | Manuscript & book | 273 | 80 | 7 |
+| `instrument` | Musical instrument | 61 | 61 | 31 |
+| `naturalia` | Natural specimen | 35 | 24 | 0 |
+| `scientific` | Scientific object | 77 | 41 | 0 |
+| `arms` | Arms & armour | 156 | 55 | 5 |
+| `photograph` | Photograph | 0 | 138 | 48 |
+| `poster` | Poster | 0 | 54 | 4 |
+| `design` | Furniture & design | 0 | 49 | 39 |
 
 ### Culture counts
 
-| Value | Label | Works |
-| --- | ---: | ---: |
-| `dutch` | Dutch | 80 |
-| `flemish` | Flemish | 78 |
-| `italian` | Italian | 91 |
-| `french` | French | 122 |
-| `german` | German & Central European | 157 |
-| `spanish` | Spanish & Portuguese | 83 |
-| `british` | British | 61 |
-| `byzantine` | Byzantine & Orthodox | 93 |
-| `greek` | Greek | 80 |
-| `roman` | Roman & Etruscan | 85 |
-| `egyptian` | Egyptian | 85 |
-| `near-eastern` | Ancient Near Eastern | 87 |
-| `islamic` | Islamic (Arab lands) | 95 |
-| `persian` | Persian | 98 |
-| `ottoman` | Ottoman | 82 |
-| `indian` | Indian & Mughal | 98 |
-| `chinese` | Chinese | 94 |
-| `japanese` | Japanese | 90 |
-| `korean` | Korean | 58 |
-| `southeast-asian` | Southeast Asian | 70 |
-| `african` | Benin & African | 61 |
-| `mesoamerican` | Aztec & Maya | 70 |
-| `andean` | Andean | 82 |
+| Value | Label | Classic | Modern, images | Modern, data-only |
+| --- | ---: | ---: | ---: | ---: |
+| `dutch` | Dutch | 80 | 34 | 10 |
+| `flemish` | Flemish | 78 | 33 | 12 |
+| `italian` | Italian | 91 | 81 | 23 |
+| `french` | French | 122 | 88 | 32 |
+| `german` | German & Central European | 157 | 88 | 32 |
+| `spanish` | Spanish & Portuguese | 83 | 45 | 13 |
+| `british` | British | 61 | 86 | 32 |
+| `byzantine` | Byzantine & Orthodox | 93 | 20 | 0 |
+| `greek` | Greek | 80 | 0 | 0 |
+| `roman` | Roman & Etruscan | 85 | 0 | 0 |
+| `egyptian` | Egyptian | 85 | 0 | 0 |
+| `near-eastern` | Ancient Near Eastern | 87 | 0 | 0 |
+| `islamic` | Islamic (Arab lands) | 95 | 38 | 11 |
+| `persian` | Persian | 98 | 37 | 7 |
+| `ottoman` | Ottoman | 82 | 35 | 2 |
+| `indian` | Indian & Mughal | 98 | 41 | 15 |
+| `chinese` | Chinese | 94 | 40 | 14 |
+| `japanese` | Japanese | 90 | 46 | 32 |
+| `korean` | Korean | 58 | 30 | 8 |
+| `southeast-asian` | Southeast Asian | 70 | 37 | 2 |
+| `african` | Benin & African | 61 | 41 | 32 |
+| `mesoamerican` | Aztec & Maya | 70 | 1 | 0 |
+| `andean` | Andean | 82 | 7 | 0 |
+| `american` | American | 0 | 88 | 32 |
+| `native-american` | Native North American | 0 | 37 | 9 |
+| `latin-american` | Latin American | 0 | 54 | 32 |
+| `russian` | Russian & Soviet | 0 | 58 | 12 |
+| `oceanic` | Oceanic & Australian | 0 | 35 | 20 |
 
 ### Era counts
 
-| Value | Label | Works |
-| --- | ---: | ---: |
-| `antiquity` | Antiquity | 344 |
-| `late-antiquity` | Late Antiquity | 141 |
-| `middle-ages` | Middle Ages | 419 |
-| `renaissance` | Renaissance | 458 |
-| `baroque` | Baroque | 437 |
-| `early-18th` | 18th century | 201 |
+| Value | Label | Classic | Modern, images | Modern, data-only |
+| --- | ---: | ---: | ---: | ---: |
+| `antiquity` | Antiquity | 344 | 0 | 0 |
+| `late-antiquity` | Late Antiquity | 141 | 0 | 0 |
+| `middle-ages` | Middle Ages | 419 | 0 | 0 |
+| `renaissance` | Renaissance | 458 | 0 | 0 |
+| `baroque` | Baroque | 437 | 0 | 0 |
+| `early-18th` | 18th century | 201 | 0 | 0 |
+| `enlightenment` | Enlightenment & Revolution | 0 | 286 | 0 |
+| `19th-century` | 19th century | 0 | 440 | 0 |
+| `turn-of-century` | Turn of the century | 0 | 328 | 0 |
+| `interwar` | Wars & interwar | 0 | 46 | 93 |
+| `postwar` | Postwar | 0 | 0 | 118 |
+| `contemporary` | Contemporary | 0 | 0 | 171 |
 
 ### Place counts
 
-| Value | Label | Works |
-| --- | ---: | ---: |
-| `western-europe` | Western Europe | 300 |
-| `central-europe` | Central & Northern Europe | 205 |
-| `southern-europe` | Southern Europe | 300 |
-| `near-east` | Near East & Anatolia | 280 |
-| `persia` | Persia & Central Asia | 145 |
-| `south-asia` | South Asia | 98 |
-| `southeast-asia` | Southeast Asia | 70 |
-| `east-asia` | East Asia | 242 |
-| `north-africa` | Egypt & North Africa | 131 |
-| `sub-saharan-africa` | Sub-Saharan Africa | 61 |
-| `mesoamerica` | Mexico & Central America | 81 |
-| `south-america` | South America | 87 |
+| Value | Label | Classic | Modern, images | Modern, data-only |
+| --- | ---: | ---: | ---: | ---: |
+| `western-europe` | Western Europe | 300 | 220 | 88 |
+| `central-europe` | Central & Northern Europe | 205 | 153 | 43 |
+| `southern-europe` | Southern Europe | 300 | 133 | 35 |
+| `near-east` | Near East & Anatolia | 280 | 54 | 10 |
+| `persia` | Persia & Central Asia | 145 | 40 | 7 |
+| `south-asia` | South Asia | 98 | 41 | 15 |
+| `southeast-asia` | Southeast Asia | 70 | 37 | 2 |
+| `east-asia` | East Asia | 242 | 116 | 54 |
+| `north-africa` | Egypt & North Africa | 131 | 32 | 3 |
+| `sub-saharan-africa` | Sub-Saharan Africa | 61 | 42 | 32 |
+| `mesoamerica` | Mexico & Central America | 81 | 32 | 9 |
+| `south-america` | South America | 87 | 41 | 22 |
+| `north-america` | North America | 0 | 124 | 42 |
+| `oceania` | Oceania | 0 | 35 | 20 |
 
 ### Subject counts
 
-| Value | Label | Works |
-| --- | ---: | ---: |
-| `portrait` | Portrait | 121 |
-| `landscape` | Landscape | 105 |
-| `myth` | Myth & legend | 140 |
-| `religion` | Religion | 392 |
-| `everyday` | Everyday life | 194 |
-| `nature` | Nature | 255 |
-| `power` | Power & war | 320 |
-| `still-life` | Still life | 71 |
-| `ornament` | Ornament | 186 |
-| `learning` | Learning | 216 |
+| Value | Label | Classic | Modern, images | Modern, data-only |
+| --- | ---: | ---: | ---: | ---: |
+| `portrait` | Portrait | 121 | 125 | 39 |
+| `landscape` | Landscape | 105 | 78 | 25 |
+| `myth` | Myth & legend | 140 | 47 | 15 |
+| `religion` | Religion | 392 | 97 | 25 |
+| `everyday` | Everyday life | 194 | 253 | 120 |
+| `nature` | Nature | 255 | 105 | 27 |
+| `power` | Power & war | 320 | 147 | 23 |
+| `still-life` | Still life | 71 | 40 | 14 |
+| `ornament` | Ornament | 186 | 79 | 51 |
+| `learning` | Learning | 216 | 114 | 23 |
+| `abstraction` | Abstraction | 0 | 15 | 20 |
 
 ### Material counts
 
-| Value | Label | Works |
-| --- | ---: | ---: |
-| `paint` | Paint | 262 |
-| `paper` | Paper & ink | 281 |
-| `parchment` | Parchment | 96 |
-| `stone` | Stone & jade | 115 |
-| `bronze` | Bronze & copper | 193 |
-| `gold` | Gold | 99 |
-| `silver` | Silver | 108 |
-| `iron` | Iron & steel | 115 |
-| `wood` | Wood & lacquer | 65 |
-| `clay` | Clay & porcelain | 308 |
-| `glass` | Glass & enamel | 93 |
-| `cloth` | Silk & cloth | 141 |
-| `ivory` | Ivory & bone | 64 |
-| `natural` | Shell, horn & coral | 60 |
+| Value | Label | Classic | Modern, images | Modern, data-only |
+| --- | ---: | ---: | ---: | ---: |
+| `paint` | Paint | 262 | 162 | 58 |
+| `paper` | Paper & ink | 281 | 216 | 45 |
+| `parchment` | Parchment | 96 | 27 | 0 |
+| `stone` | Stone & jade | 115 | 31 | 9 |
+| `bronze` | Bronze & copper | 193 | 56 | 15 |
+| `gold` | Gold | 99 | 35 | 0 |
+| `silver` | Silver | 108 | 47 | 11 |
+| `iron` | Iron & steel | 115 | 41 | 19 |
+| `wood` | Wood & lacquer | 65 | 108 | 55 |
+| `clay` | Clay & porcelain | 308 | 49 | 29 |
+| `glass` | Glass & enamel | 93 | 30 | 12 |
+| `cloth` | Silk & cloth | 141 | 95 | 61 |
+| `ivory` | Ivory & bone | 64 | 34 | 0 |
+| `natural` | Shell, horn & coral | 60 | 31 | 1 |
+| `photo` | Photographic print | 0 | 138 | 48 |
+| `plastic` | Plastics & synthetics | 0 | 0 | 19 |
 
 <!-- counts:end -->
 
 ## Rebuilding and extending
+
+The modern set is built after the classic one, by the same builder with `--set long`; it reads the
+classic set from `artworks.json` and writes both files, the images, the raw records, the exports,
+the credits and the stats (a classic build likewise keeps the modern set it finds in
+`artworks-long.json`):
+
+```sh
+node build.mjs --set long --out ../../../wunderkammer/data --cache /path/to/dataset-cache --target 1100 --data-target 400
+node check.mjs ../../../wunderkammer/data/artworks.json   # checks artworks-long.json beside it too
+node --test mapping.test.mjs provenance.test.mjs
+```
 
 From `tools/dataset/`, with Node 22:
 

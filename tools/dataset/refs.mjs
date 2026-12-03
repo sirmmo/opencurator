@@ -9,6 +9,8 @@
 //   - makers (P170) of works that have an item, then the makers' ULAN (P245) and VIAF (P214) ids;
 //   - each AIC work's full API record (it holds the accession number), one request each.
 import { AIC_HEADERS } from './sources/aic.mjs';
+import { provenanceText, labelsOf, truthy } from './sources/wikidata.mjs';
+import { provenanceOf } from './provenance.mjs';
 
 const SPARQL = 'https://query.wikidata.org/sparql';
 const WD_API = 'https://www.wikidata.org/w/api.php';
@@ -24,6 +26,17 @@ const trim = (x) =>
     : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k, v]) => !RAW_DROP.has(k) && v != null && v !== '').map(([k, v]) => [k, trim(v)]))
       : x;
 
+// A data-only work's record keeps no link to an image of it (the work is in copyright).
+const IMAGE_KEYS = new Set(['primaryImage', 'primaryImageSmall', 'additionalImages', 'image_id', 'thumbnail', 'alt_image_ids', 'P18', 'is_zoomable', 'max_zoom_window_size']);
+function noImages(x) {
+  if (Array.isArray(x)) return x.map(noImages);
+  if (!x || typeof x !== 'object') return x;
+  const out = {};
+  for (const [k, v] of Object.entries(x)) if (!IMAGE_KEYS.has(k)) out[k] = noImages(v);
+  if (out.claims) delete out.claims.P18;
+  return out;
+}
+
 async function sparqlMap(http, values, pattern) {
   const out = {};
   for (const part of chunks([...values].sort(), 300)) {
@@ -38,20 +51,10 @@ async function sparqlMap(http, values, pattern) {
   return out;
 }
 
-async function claims(http, qids) {
-  const out = {};
-  for (const part of chunks([...new Set(qids)].sort(), 50)) {
-    const r = await http.get(`${WD_API}?action=wbgetentities&ids=${part.join('|')}&props=claims&format=json`);
-    for (const [k, v] of Object.entries(r?.entities || {})) out[k] = v.claims || {};
-  }
-  return out;
-}
-const claimValue = (c, p) => {
-  const st = (c?.[p] || []).filter((s) => s.rank !== 'deprecated');
-  const best = st.find((s) => s.rank === 'preferred') || st[0];
-  const v = best?.mainsnak?.datavalue?.value;
-  return v?.id || (typeof v === 'string' ? v : '');
-};
+// Statements of many items, by SPARQL (the API's anonymous rate limit allows a few requests a
+// minute): { Q: { P: [values] } } for the properties used below.
+const claims = (http, qids) => truthy(http, qids, ['P170', 'P217', 'P245', 'P214']);
+const claimValue = (c, p) => (c?.[p] || [])[0] || '';
 
 /**
  * Adds museum_url, accession, qid, maker_qid, maker_ulan, maker_viaf to each work (in place) and
@@ -87,6 +90,7 @@ export async function addReferences(works, candidates, { http, log }) {
       raw[w.id] = candidates.get(w.id)?.raw;
     }
     raw[w.id] = trim(raw[w.id] || {});
+    if (w.rights === 'in copyright') raw[w.id] = noImages(raw[w.id]);
     if (++n % 250 === 0) log(`  references: ${n}/${works.length} raw records`);
   }
 
@@ -121,4 +125,30 @@ export async function addReferences(works, candidates, { http, log }) {
     w.maker_viaf ||= claimValue(c, 'P214');
   }
   return { raw };
+}
+
+/**
+ * Sets `provenance` (see provenance.mjs) on every work, afresh: from its raw record, the
+ * fetched source's provenance text (`texts`: id -> text), or, for Wikidata works without one, the
+ * item's owner, discovery and event statements (looked up 50 items at a time, with their labels).
+ */
+export async function addProvenance(works, raw, texts, { http, log }) {
+  const todo = works;
+  const need = todo.filter((w) => w.source === 'wikidata' && !texts.get(w.id)).map((w) => w.id.slice(3));
+  const wd = {};
+  if (need.length) {
+    const ents = {};
+    for (const part of chunks([...new Set(need)].sort(), 50)) {
+      const r = await http.get(`${WD_API}?action=wbgetentities&ids=${part.join('|')}&props=claims&format=json`);
+      Object.assign(ents, r?.entities || {});
+    }
+    const refs = new Set();
+    for (const e of Object.values(ents)) for (const p of ['P127', 'P189', 'P793']) for (const st of e.claims?.[p] || []) if (st.mainsnak?.datavalue?.value?.id) refs.add(st.mainsnak.datavalue.value.id);
+    const labels = await labelsOf(http, refs);
+    for (const [q, e] of Object.entries(ents)) wd[`wd-${q}`] = provenanceText(e, labels);
+  }
+  for (const w of todo) w.provenance = provenanceOf(w, raw[w.id] || {}, texts.get(w.id) || wd[w.id] || '');
+  const flags = {};
+  for (const w of works) for (const f of w.provenance.flags) flags[f] = (flags[f] || 0) + 1;
+  log(`  provenance: ${works.filter((w) => w.provenance.from.startsWith('provenance')).length} works with a provenance text, flags ${JSON.stringify(flags)}, ${works.filter((w) => w.provenance.claim).length} with a claim`);
 }

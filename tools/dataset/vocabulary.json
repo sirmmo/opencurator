@@ -109,5 +109,47 @@
     ["mesoamerica", "south-america"],
     ["mesoamerica", "southeast-asia"],
     ["sub-saharan-africa", "south-asia"]
-  ]
+  ],
+  "long": {
+    "_doc": "Values added for the long set (works made after 1750, for the long campaign from 1750 to the present). They extend the facets above: in artworks-long.json each facet's values are the classic ones followed by these. The classic set (artworks.json, works made by 1750) keeps the vocabulary above unchanged. Every addition is documented in docs/pages/data.md.",
+    "type": [
+      ["photograph", "Photograph"],
+      ["poster", "Poster"],
+      ["design", "Furniture & design"]
+    ],
+    "culture": [
+      ["american", "American"],
+      ["native-american", "Native North American"],
+      ["latin-american", "Latin American"],
+      ["russian", "Russian & Soviet"],
+      ["oceanic", "Oceanic & Australian"]
+    ],
+    "era": [
+      ["enlightenment", "Enlightenment & Revolution", 1751, 1815],
+      ["19th-century", "19th century", 1816, 1879],
+      ["turn-of-century", "Turn of the century", 1880, 1913],
+      ["interwar", "Wars & interwar", 1914, 1944],
+      ["postwar", "Postwar", 1945, 1974],
+      ["contemporary", "Contemporary", 1975, 2100]
+    ],
+    "place": [
+      ["north-america", "North America", "americas"],
+      ["oceania", "Oceania", "oceania"]
+    ],
+    "subject": [
+      ["abstraction", "Abstraction"]
+    ],
+    "material": [
+      ["photo", "Photographic print"],
+      ["plastic", "Plastics & synthetics"]
+    ],
+    "place_edges": [
+      ["north-america", "western-europe"],
+      ["north-america", "mesoamerica"],
+      ["north-america", "east-asia"],
+      ["oceania", "southeast-asia"],
+      ["oceania", "north-america"],
+      ["oceania", "south-america"]
+    ]
+  }
 }

@@ -83,13 +83,56 @@ export const RECIPES = [
   ['maps', { q: 'map' }],
 ];
 
+// The long set (works begun after 1750): photographed public-domain works made by about 1925, per
+// department and for the nineteenth century's own stories (world's fairs, early photography,
+// Japonisme, posters). Department 1 is the American Wing, 19 Photographs, 21 Modern Art.
+export const RECIPES_LONG = [
+  ['american-wing', { departmentId: 1 }],
+  ['arms', { departmentId: 4 }],
+  ['aaoa', { departmentId: 5 }],
+  ['oceania', { departmentId: 5, q: 'Oceania' }],
+  ['papua', { departmentId: 5, geoLocation: 'Papua New Guinea' }],
+  ['native-american', { departmentId: 1, q: 'Native American' }],
+  ['africa', { departmentId: 5, q: 'Africa' }],
+  ['mexico', { geoLocation: 'Mexico' }],
+  ['peru', { geoLocation: 'Peru' }],
+  ['asian', { departmentId: 6 }],
+  ['japan', { departmentId: 6, geoLocation: 'Japan' }],
+  ['china', { departmentId: 6, geoLocation: 'China' }],
+  ['korea', { departmentId: 6, geoLocation: 'Korea' }],
+  ['india', { departmentId: 6, geoLocation: 'India' }],
+  ['southeast-asia', { departmentId: 6, geoLocation: 'Indonesia' }],
+  ['costume', { departmentId: 8 }],
+  ['prints', { departmentId: 9 }],
+  ['eur-paintings', { departmentId: 11 }],
+  ['esda', { departmentId: 12 }],
+  ['islamic', { departmentId: 14 }],
+  ['iran', { departmentId: 14, geoLocation: 'Iran' }],
+  ['lehman', { departmentId: 15 }],
+  ['instruments', { departmentId: 18 }],
+  ['photographs', { departmentId: 19 }],
+  ['modern', { departmentId: 21 }],
+  ['posters', { q: 'poster' }],
+  ['exposition', { q: 'Exposition' }],
+  ['worlds-fair', { q: "World's Fair" }],
+  ['centennial', { q: 'Centennial Exhibition' }],
+  ['daguerreotype', { q: 'daguerreotype' }],
+  ['japonisme', { q: 'Japonisme' }],
+  ['clocks', { q: 'clock' }],
+  ['globes', { q: 'globe' }],
+  ['scientific', { q: 'scientific instrument' }],
+  ['russia', { q: 'Russian' }],
+];
+export const LONG_IMAGES_TO = 1930; // the latest end date of a public-domain work with an image
+export const LONG_DATA_FROM = 1926; // data-only works (in copyright) begin then or later
+
 const qs = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 
 /** All IDs a search returns, page by page (pages hold at most 500; a pool stops at 5,000). */
-async function searchIds(http, params) {
+async function searchIds(http, params, [dateBegin, dateEnd] = [-8000, 1750]) {
   const ids = [];
   for (let offset = 0; offset < 5000; offset += 500) {
-    const url = `${SEARCH}?${qs({ ...params, hasImages: 'true', dateBegin: -8000, dateEnd: 1750, limit: 500, offset })}`;
+    const url = `${SEARCH}?${qs({ ...params, hasImages: 'true', dateBegin, dateEnd, limit: 500, offset })}`;
     const r = await http.get(url);
     const page = r?.objectIDs || [];
     ids.push(...page);
@@ -136,8 +179,9 @@ const first = (s) => String(s || '').split('|')[0].trim();
 const qidOf = (u) => (/\/(Q\d+)\s*$/.exec(String(u || '').split('|')[0].trim()) || [])[1] || '';
 const int = (s) => (/^-?\d+$/.test(String(s).trim()) ? Number(s) : null);
 
-/** Turns a CSV row (as an object keyed by the header) into the builder's common record. */
-export function toRecord(o) {
+/** Turns a CSV row (as an object keyed by the header) into the builder's common record. With
+ *  `dataOnly`, a work the Met does not mark public domain: its record, with no image. */
+export function toRecord(o, dataOnly = false) {
   const id = o['Object ID'];
   // The artist of a late print or book can be an ancient author (Apuleius, "Algerian"): when the
   // artist's dates end a century before the object, their nationality says nothing about it.
@@ -159,9 +203,13 @@ export function toRecord(o) {
     credit: clean(o['Credit Line'], 200),
     source_url: url,
     image_url: null, // filled in by resolveImage for the works that are selected
-    image_licence: 'CC0',
-    image_credit: 'The Metropolitan Museum of Art, Open Access (CC0)',
-    image_page: url,
+    image_licence: dataOnly ? '' : 'CC0',
+    image_credit: dataOnly ? '' : 'The Metropolitan Museum of Art, Open Access (CC0)',
+    image_page: dataOnly ? '' : url,
+    rights: dataOnly ? 'in copyright' : 'public domain',
+    // The maker's year of death (9999 for living makers in the Met's data), for the 70-year rule.
+    maker_died: int((/\d{4}/.exec(first(o['Artist End Date'])) || [])[0] ?? '') ?? null,
+    rights_reason: dataOnly ? copyrightReason(clean(first(o['Artist Display Name']), 120), first(o['Artist End Date']), int(o['Object Begin Date']), 'The Met') : '',
     hints: {
       kind: [o['Object Name'], o.Classification].filter(Boolean),
       dept: o.Department || '',
@@ -180,6 +228,22 @@ export function toRecord(o) {
     },
     score: (o['Is Highlight'] === 'True' ? 3 : 0) + (o['Is Timeline Work'] === 'True' ? 1 : 0) + (o['Gallery Number'] ? 1 : 0),
   };
+}
+
+/**
+ * Why a work is shown without its image: its maker's death (the public domain comes 70 years after
+ * it in most countries), else its date and the source's own marking.
+ */
+export function copyrightReason(maker, died, year, source) {
+  const d = (/\b(1[89]\d\d|20\d\d)\b/.exec(String(died || '')) || [])[1];
+  const now = (process.env.SOURCE_DATE_EPOCH ? new Date(Number(process.env.SOURCE_DATE_EPOCH) * 1000) : new Date()).getUTCFullYear();
+  if (maker && maker !== 'unknown' && d && Number(d) + 70 >= now) {
+    return `${maker} died in ${d}: the work is in copyright in most countries until 1 January ${Number(d) + 71} (70 years after the maker's death); ${source} does not mark it public domain`;
+  }
+  if (maker && maker !== 'unknown' && d && Number(d) >= 1850) {
+    return `${source} does not mark it public domain: its maker died in ${d}, but a work made or published after 1930 can stay in copyright in the United States for 95 years`;
+  }
+  return `made in ${year ?? 'the 20th century'}, it may still be in copyright; ${source} does not mark it public domain`;
 }
 
 /** Fetches the Met's candidate records: CSV rows that are public domain, by 1750, and photographed. */
@@ -203,6 +267,38 @@ export async function fetchMet(http, log) {
     out.push(toRecord(o));
   });
   log(`  met: ${rows} CSV rows, ${withImages.size} photographed IDs, ${out.length} candidates`);
+  return out;
+}
+
+/**
+ * The long set's candidates: CSV rows begun after 1750 that are public domain, photographed and
+ * made by about 1925; and notable works begun in 1926 or later that the Met does not mark public
+ * domain (a museum highlight, on the Met's timeline, or on view), as data-only records.
+ */
+export async function fetchMetLong(http, log) {
+  const withImages = new Set();
+  for (const [label, params] of RECIPES_LONG) {
+    const ids = await searchIds(http, params, [1751, LONG_IMAGES_TO]);
+    ids.forEach((id) => withImages.add(String(id)));
+    log(`  met ${label}: ${ids.length} photographed objects`);
+  }
+  const csv = (await http.get(CSV, 'bin')).toString('utf8');
+  const out = [];
+  let rows = 0, pd = 0, data = 0;
+  parseCsv(csv, (row, header) => {
+    rows++;
+    const o = {};
+    header.forEach((h, k) => (o[h] = row[k] ?? ''));
+    const begin = int(o['Object Begin Date']), end = int(o['Object End Date']);
+    if (begin == null || end == null || begin < 1751) return;
+    if (o['Is Public Domain'] === 'True') {
+      if (end > LONG_IMAGES_TO || !withImages.has(o['Object ID'])) return;
+      out.push(toRecord(o)), pd++;
+    } else if (begin >= LONG_DATA_FROM && (o['Is Highlight'] === 'True' || o['Is Timeline Work'] === 'True' || o['Gallery Number'])) {
+      out.push(toRecord(o, true)), data++;
+    }
+  });
+  log(`  met: ${rows} CSV rows, ${withImages.size} photographed IDs, ${pd} public-domain and ${data} data-only candidates`);
   return out;
 }
 

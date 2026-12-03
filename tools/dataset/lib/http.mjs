@@ -7,18 +7,19 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-export const USER_AGENT =
-  'OpenCurator-dataset/0.1 (https://github.com/sirmmo/opencurator; museum game dataset builder)';
+// A generic name for the client: what it is, with no personal contact.
+export const USER_AGENT = 'OpenCurator-dataset/0.2 (open-source museum game dataset builder)';
 
-/** Minimum milliseconds between two requests to the same host. Unlisted hosts get 250 ms. */
+/** Minimum milliseconds between two requests to the same host. Unlisted hosts get 250 ms. A 429
+ *  answer's Retry-After is obeyed too. */
 const GAPS = {
   'collectionapi.metmuseum.org': 900, // its CDN blocks bursts
   'images.metmuseum.org': 250,
   'api.artic.edu': 1100, // the AIC allows 60 requests a minute
   'www.artic.edu': 1000, // the IIIF server's firewall blocks faster clients
   'query.wikidata.org': 2500,
-  'www.wikidata.org': 200,
-  'commons.wikimedia.org': 200,
+  'www.wikidata.org': 3000, // Wikimedia's API limits anonymous clients (429 with Retry-After)
+  'commons.wikimedia.org': 500,
   'upload.wikimedia.org': 150,
   'data.rijksmuseum.nl': 200,
   'id.rijksmuseum.nl': 150,
@@ -92,8 +93,11 @@ export function httpClient(cacheDir, { offline = false, log = () => {} } = {}) {
       if (res && (res.status === 400 || res.status === 414)) throw new Error(`HTTP 400 (bad request): ${url}\n${(await res.text()).slice(0, 400)}`);
       const why = res ? `HTTP ${res.status}` : String(err?.message || err);
       if (attempt >= 7) throw new Error(`${why} after ${attempt} tries: ${url}`);
-      log(`  retry ${attempt} in ${wait} ms (${why}): ${url.slice(0, 120)}`);
-      await sleep(wait);
+      // A Retry-After header (seconds) is obeyed, plus a little; else the back-off doubles.
+      const after = Number(res?.headers?.get('retry-after'));
+      const pause = Number.isFinite(after) && after > 0 ? Math.max(wait, after * 1000 + 1000) : wait;
+      log(`  retry ${attempt} in ${pause} ms (${why}): ${url.slice(0, 120)}`);
+      await sleep(pause);
       wait *= 2;
     }
   }
