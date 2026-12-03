@@ -25,8 +25,12 @@ two thousand real works made by 1750.
   a move's preview is the difference of two scores; a simulator plays seeded games with strategies
   (random, greedy, goal-chasing, planning) and summarises them, to balance the numbers.
 - **Pure and seeded.** The state is JSON, all randomness comes from a generator kept in it, each
-  player's actions are a command stream, and a save (seed, setup, commands) replays exactly: the
-  basis for online play on the Lilienstern room server.
+  player's actions are a command stream, and a save (seed, setup, commands) replays exactly.
+- **Played together online.** A table (`src/table.js`) plays a multi-seat game from a room's log on
+  the [Lilienstern room server](https://github.com/sirmmo/lilienstern/tree/main/crates/lilienstern-server):
+  the quick game's simultaneous draft (one pick a day), the campaign's turns taken at once by
+  several museums, missing moves made alike in every browser, computer seats, fingerprints. See
+  [Playing together](https://ingmmo.com/opencurator/multiplayer.html).
 - **The long campaign.** A museum over decades, turn by turn: quality (the same score, plus the
   works' fame from the data) and the public's taste bring visitors and money; wings cost steeply
   more each; works are hung, stored, lent, sold or returned; expeditions are GlassBox-style agents
@@ -38,7 +42,7 @@ two thousand real works made by 1750.
 
 | | |
 |---|---|
-| `src/` | the engine: `index.js` (`createEngine`, `createCampaign`), `engine.js` (draft, commands, taste, standings, replay), `rules.js` (scoring), `game.js` (loading a game folder), `campaign.js`, `campaign-game.js`, `script.js` (the campaign, its loading, its event and decision blocks), `simulate.js`, `simulate-campaign.js`, `glassbox.js` (GlassBox, ported), `toml.js`, `params.js`, `rng.js`, `node.js` and `browser.js` (loaders) |
+| `src/` | the engine: `index.js` (`createEngine`, `createCampaign`), `engine.js` (draft, commands, taste, standings, replay), `rules.js` (scoring), `game.js` (loading a game folder), `campaign.js`, `campaign-game.js`, `script.js` (the campaign, its loading, its event and decision blocks), `simulate.js`, `simulate-campaign.js`, `table.js` (playing together from a room's log), `glassbox.js` (GlassBox, ported), `toml.js`, `params.js`, `rng.js`, `node.js` and `browser.js` (loaders) |
 | `tools/` | `simulate.mjs`, `check.mjs`, `dataset/` (the builder of Wunderkammer's artworks dataset), `glassbox-conformance/` (the crate itself, for the port's tests) |
 | `examples/aquarium/` | an example game with made-up fish, to show the engine is not only about paintings |
 | `docs/` | the documentation site (`node build.mjs`), published by `.github/workflows/pages.yml` |

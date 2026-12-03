@@ -609,6 +609,7 @@ function endTurn(C, st) {
     answer(C, st, q, d);
   }
   resolveAuction(C, st);
+  const shared = st.setup.players.length > 1;
   for (const [seat, m] of st.museums.entries()) {
     // Commissions due.
     for (const k of m.commissions.filter((x) => x.due <= st.turn)) {
@@ -624,7 +625,15 @@ function endTurn(C, st) {
       m.reputation = clamp(m.reputation + C.CW.loan.rep, 0, 100);
     }
     m.loans = m.loans.filter((x) => x.back > st.turn + 1);
-    advanceExpeditions(C, st, seat);
+    if (!shared) advanceExpeditions(C, st, seat);
+  }
+  // Several curators: their expeditions travel in one order, so that two bound for the same region
+  // share its works first come, first served: the nearest to it first, then by seat, then the older.
+  if (shared) {
+    const all = st.museums.flatMap((m, seat) => m.expeditions.map((x) => ({ seat, x, left: x.leg === 'out' ? x.path.length - 1 - x.at : 0 })));
+    all.sort((a, b) => a.left - b.left || a.seat - b.seat || a.x.id - b.x.id);
+    for (const { seat, x } of all) advanceOne(C, st, seat, x);
+    for (const m of st.museums) m.expeditions = m.expeditions.filter((x) => x.leg !== 'home' && x.leg !== 'lost');
   }
   for (const [seat, m] of st.museums.entries()) if (m.rival) rivalTurn(C, st, seat);
   economy(C, st);
@@ -712,48 +721,52 @@ function resolveAuction(C, st) {
 
 function advanceExpeditions(C, st, seat) {
   const m = st.museums[seat];
+  for (const x of m.expeditions.slice()) advanceOne(C, st, seat, x);
+  m.expeditions = m.expeditions.filter((x) => x.leg !== 'home' && x.leg !== 'lost');
+}
+
+/** One expedition's season: digging, or its moves along the route (each with its risk and delays). */
+function advanceOne(C, st, seat, x) {
+  const m = st.museums[seat];
   const X = C.CW.expedition;
   const W = C.W;
-  for (const x of m.expeditions.slice()) {
-    let moves = X.speed;
-    if (x.leg === 'dig') {
-      // Digging takes the turn; the last turn of it, the finds are packed.
-      x.digLeft--;
-      if (x.digLeft > 0) x.diary.push({ turn: st.turn, at: x.path[x.at], what: 'dig' });
-      else collect(C, st, x);
-      continue;
+  let moves = X.speed;
+  if (x.leg === 'dig') {
+    // Digging takes the turn; the last turn of it, the finds are packed.
+    x.digLeft--;
+    if (x.digLeft > 0) x.diary.push({ turn: st.turn, at: x.path[x.at], what: 'dig' });
+    else collect(C, st, x);
+    return;
+  }
+  while (moves > 0 && x.leg !== 'home') {
+    const from = x.path[x.at];
+    const to = x.path[x.leg === 'out' ? x.at + 1 : x.at - 1];
+    if (rand(st) < stepRisk(C, st, from, to)) {
+      x.leg = 'lost';
+      for (const id of x.finds) { delete st.held[id]; st.gone[id] = 'lost'; }
+      m.lostWorks += x.finds.length;
+      x.diary.push({ turn: st.turn, at: to, what: 'lost' });
+      st.cards.push(card(st, 'expedition-lost', seat, { region: x.region, place: W.places[to].id, n: x.finds.length }));
+      break;
     }
-    while (moves > 0 && x.leg !== 'home') {
-      const from = x.path[x.at];
-      const to = x.path[x.leg === 'out' ? x.at + 1 : x.at - 1];
-      if (rand(st) < stepRisk(C, st, from, to)) {
-        x.leg = 'lost';
-        for (const id of x.finds) { delete st.held[id]; st.gone[id] = 'lost'; }
-        m.lostWorks += x.finds.length;
-        x.diary.push({ turn: st.turn, at: to, what: 'lost' });
-        st.cards.push(card(st, 'expedition-lost', seat, { region: x.region, place: W.places[to].id, n: x.finds.length }));
-        break;
-      }
-      if (rand(st) < X.delay) { x.diary.push({ turn: st.turn, at: from, what: 'delayed' }); x.eta++; break; }
-      x.at += x.leg === 'out' ? 1 : -1;
-      moves--;
-      x.diary.push({ turn: st.turn, at: to, what: 'moved' });
-      if (x.leg === 'out' && x.at === x.path.length - 1) {
-        const dig = x.mode === 'spoils' ? X.spoils_dig : X.dig;
-        if (dig > 0) { x.leg = 'dig'; x.digLeft = dig; break; }
-        collect(C, st, x);
-      } else if (x.leg === 'back' && x.at === 0) {
-        x.leg = 'home';
-        const prov = x.mode === 'spoils' ? 'spoils' : 'excavated';
-        for (const id of x.finds) { delete st.held[id]; receive(C, st, seat, id, { how: prov, from: x.region }); }
-        if (x.mode === 'spoils') m.reputation = clamp(m.reputation - X.spoils_rep * x.finds.length, 0, 100);
-        const tm = C.gb.map(tasteMap('place', x.region));
-        if (tm !== null) st.gb.maps[tm][W.placeIndex.get(m.home)] += X.emit;
-        st.cards.push(card(st, x.mode === 'spoils' ? 'expedition-spoils' : 'expedition-home', seat, { region: x.region, n: x.finds.length, works: x.finds.slice() }));
-      }
+    if (rand(st) < X.delay) { x.diary.push({ turn: st.turn, at: from, what: 'delayed' }); x.eta++; break; }
+    x.at += x.leg === 'out' ? 1 : -1;
+    moves--;
+    x.diary.push({ turn: st.turn, at: to, what: 'moved' });
+    if (x.leg === 'out' && x.at === x.path.length - 1) {
+      const dig = x.mode === 'spoils' ? X.spoils_dig : X.dig;
+      if (dig > 0) { x.leg = 'dig'; x.digLeft = dig; break; }
+      collect(C, st, x);
+    } else if (x.leg === 'back' && x.at === 0) {
+      x.leg = 'home';
+      const prov = x.mode === 'spoils' ? 'spoils' : 'excavated';
+      for (const id of x.finds) { delete st.held[id]; receive(C, st, seat, id, { how: prov, from: x.region }); }
+      if (x.mode === 'spoils') m.reputation = clamp(m.reputation - X.spoils_rep * x.finds.length, 0, 100);
+      const tm = C.gb.map(tasteMap('place', x.region));
+      if (tm !== null) st.gb.maps[tm][W.placeIndex.get(m.home)] += X.emit;
+      st.cards.push(card(st, x.mode === 'spoils' ? 'expedition-spoils' : 'expedition-home', seat, { region: x.region, n: x.finds.length, works: x.finds.slice() }));
     }
   }
-  m.expeditions = m.expeditions.filter((x) => x.leg !== 'home' && x.leg !== 'lost');
 }
 
 function collect(C, st, x) {

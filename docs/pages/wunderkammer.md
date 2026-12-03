@@ -63,6 +63,12 @@ The second mode, chosen on the title page: a museum's century, three years a tur
 
 The page adds the museum (every wing's plan, the storeroom, the building and its prices), an engraved map of the world for expeditions, the saleroom, the ledger, the timeline of dated cards, the news at every turn, and the century's verdict with its epilogue. Every work's card shows its provenance in the game beside its real-world references. The campaign is saved after every command.
 
+## Online
+
+Both modes are played online, each curator on their own device, on the Lilienstern room server ([Playing together](multiplayer.html)). *Play online…* on the title page opens a room (two to four cabinets, or museums in the campaign; the computer's curators and their style; the pace; the seed) or joins one by its code; the room's link (`?join=CODE`) joins it too. In the lobby each person signs their name and sits at a cabinet: the Ashmolean at Oxford, the Royal Kunstkammer at Copenhagen, the Palazzo Poggi at Bologna, the Kunsthaus at Kassel, each with its colour and crest; empty cabinets are the computer's.
+
+In the quick game everyone drafts at once: choose a work and its place, and the bar shows who has chosen; when all have (or the clock runs out: no limit, 30 seconds, a minute or two minutes a pick) every pick is hung and the hands pass. The others' cabinets and the live scores are a click away; their hands stay theirs. At the end, the exhibition ranks every cabinet. In the campaign every curator's turn happens at once, and one step resolves it for all: the auction's sealed bids against each other and the rivals, expeditions to the same region sharing its works, history's events; each sees their own ledger, and the others' museums in *The others*. A reload rebuilds the game from the room's log; the host can hand the seat of a curator who has left to the computer.
+
 ## The page
 
 Plain HTML, CSS and modules, no build. The page shows the engine's state and sends commands:

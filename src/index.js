@@ -17,6 +17,7 @@ export { seedFrom } from './rng.js';
 export { CampaignError, CAMPAIGN_VERSION, planFor, turnYears } from './campaign.js';
 export { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from './campaign-game.js';
 export { QUANTITIES as CAMPAIGN_QUANTITIES, passes } from './script.js';
+export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, MISSING_PICK } from './table.js';
 export const VERSION = '0.1.0';
 
 /** An engine for a loaded game. Its functions take and change a plain JSON state. */

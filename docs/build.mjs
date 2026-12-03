@@ -26,6 +26,7 @@ const PAGES = [
   ['scoring', 'Scoring'],
   ['measuring', 'Measuring'],
   ['campaign', 'The campaign'],
+  ['multiplayer', 'Playing together'],
   ['wunderkammer', 'Wunderkammer'],
   ['roadmap', 'Roadmap'],
 ];

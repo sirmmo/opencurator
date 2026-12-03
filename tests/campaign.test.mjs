@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame, createEngine, CampaignError } from '../src/index.js';
 import { CAMPAIGN_STRATEGIES, playCampaign } from '../src/simulate-campaign.js';
+import { createCampaignTable, tableFrom, follow, pickRng } from '../src/table.js';
 
 const VOCAB = { a: [['x', 'X'], ['y', 'Y'], ['z', 'Z']], place: [['home', 'Home'], ['near', 'Near'], ['far', 'Far']] };
 // 240 works, made from 1400 to 1639: the campaign runs 1500-1530, so some are not made yet.
@@ -405,4 +406,116 @@ test('the end: an assessment and a ranking; commands after it are refused', asyn
   assert.deepEqual(f.map((r) => r.place), [1, 2]);
   for (const r of f) assert.equal(r.standing, Math.round(Object.values(r.parts).reduce((a, b) => a + b, 0)));
   assert.throws(() => end(c, st), /over/);
+});
+
+// ------------------------------------------------------------------------------------- played together
+
+test('together: two curators\' turns at once, resolved by one step; sealed bids against each other', async () => {
+  const e = await mini();
+  const t = createCampaignTable(e, { seed: 'both', players: ['North', 'South'] });
+  const { st } = t;
+  assert.equal(st.museums.length, 3, 'two museums and the rival');
+  assert.deepEqual(st.ended, [false, false, true]);
+  const lot = st.lots[0];
+  const a = lot.reserve + 40; const b = lot.reserve + 90;
+  assert.ok(t.command({ op: 'bid', faction: 0, lot: 0, amount: a }).ok);
+  assert.ok(t.command({ op: 'bid', faction: 1, lot: 0, amount: b }).ok);
+  const id = st.museums[0].store[0];
+  assert.ok(t.command({ op: 'hang', faction: 0, work: id, at: 0 }).ok);
+  assert.ok(t.command({ op: 'rehang', faction: 0, work: id, at: 2 }).ok);
+  assert.equal(st.museums[0].cells[2], id);
+  assert.ok(t.command({ op: 'store', faction: 0, work: id }).ok);
+  assert.ok(st.museums[0].store.includes(id));
+  assert.match(t.command({ op: 'store', faction: 1, work: id }).error, /not hung/);
+  assert.equal(st.turn, 0, 'nothing resolves before the step');
+  const rival = lot.rivals[0];
+  const money = st.museums[1].money;
+  const r = t.step();
+  assert.equal(st.turn, 1);
+  assert.equal(r.turn, 0);
+  const res = st.lastLots[0].result;
+  const top = [{ seat: 0, amount: a }, { seat: 1, amount: b }, ...(Math.min(rival.max, 1e9) >= lot.reserve ? [{ seat: 2, amount: rival.max }] : [])].sort((x, y) => y.amount - x.amount);
+  assert.equal(res.seat, top[0].seat);
+  if (res.seat === 1) {
+    const step = Math.round(e.campaign.world.auction.increment * lot.estimate);
+    assert.equal(res.price, Math.min(b, Math.max(lot.reserve, top[1].amount + step)));
+    assert.ok(st.museums[1].money <= money - res.price + 500);
+  }
+  assert.ok(r.cards.some((x) => x.id === 'auction-result'));
+});
+
+test('together: every command of the room maps to the campaign\'s own', async () => {
+  const e = await mini();
+  const t = createCampaignTable(e, { seed: 'ops', players: ['North', 'South'] });
+  const { st } = t;
+  st.museums[0].money = 100000;
+  const [w1, w2, w3] = st.museums[0].store;
+  for (const c of [
+    { op: 'hang', work: w1, at: 0 }, { op: 'hang', work: w2, at: 1 }, { op: 'build' }, { op: 'commission' },
+    { op: 'expedition', region: 'far', mode: 'permit' }, { op: 'lend', work: w2 }, { op: 'sell', work: w3 },
+  ]) assert.ok(t.command({ ...c, faction: 0 }).ok, JSON.stringify(c));
+  assert.equal(st.museums[0].wings, 2);
+  assert.equal(st.museums[0].commissions.length, 1);
+  assert.equal(st.museums[0].expeditions.length, 1);
+  assert.equal(st.museums[0].loans[0].work, w2);
+  assert.ok(st.museums[0].sold.includes(w3));
+  assert.match(t.command({ op: 'give', faction: 0, work: w1 }).error, /spoils/);
+  assert.match(t.command({ op: 'answer', faction: 0, event: 99, option: 'keep' }).error, /no question/);
+  assert.match(t.command({ op: 'bid', faction: 2, lot: 0, amount: 10 }).error, /no seat/);
+  assert.deepEqual(st.log.map((x) => x.type), ['hang', 'hang', 'build', 'commission', 'expedition', 'loan', 'sell']);
+});
+
+test('together: two expeditions to one region share its works, the nearer first, then by seat', async () => {
+  const e = await mini({ params: { near_risk: 0, far_risk: 0 } });
+  const t = createCampaignTable(e, { seed: 'share', players: ['North', 'South'] });
+  const { st } = t;
+  for (const s of [1, 0]) assert.ok(t.command({ op: 'expedition', faction: s, region: 'far' }).ok);
+  let guard = 0;
+  while (st.museums.some((m) => m.expeditions.length) && guard++ < 20) t.step();
+  const got = [0, 1].map((s) => Object.entries(st.museums[s].prov).filter(([, p]) => p.how === 'excavated').map(([id]) => id));
+  assert.ok(got[0].length > 0 && got[1].length > 0, 'both came back with finds');
+  assert.equal(new Set([...got[0], ...got[1]]).size, got[0].length + got[1].length, 'no work found twice');
+  // Seat 0 dug first (the same distance from home): its finds come first in the region's draw.
+  const order = st.cards.filter((x) => x.id === 'expedition-home').map((x) => x.seat);
+  assert.deepEqual(order, [0, 1]);
+});
+
+test('together: a museum the computer takes over plays its turn by a strategy; mixed logs replay alike', async () => {
+  const e = await mini();
+  const t = createCampaignTable(e, { seed: 'mixed', players: ['North', 'South', 'East'], humans: [0, 1, 2], rivals: 1, computer: 'collector' });
+  const fps = [];
+  let k = 0;
+  while (!t.over) {
+    const st = t.st;
+    if (st.museums[0].store.length) t.command({ op: 'hang', faction: 0, work: st.museums[0].store[0], at: st.museums[0].cells.indexOf(null) });
+    if (st.lots.length) t.command({ op: 'bid', faction: k % 2, lot: 0, amount: st.lots[0].reserve + 10 * k });
+    for (const q of e.campaign.questions(st, 1)) t.command({ op: 'answer', faction: 1, event: q.id, option: 'give-back' });
+    if (k === 1) t.command({ op: 'sign', faction: 1, name: 'Ben' });
+    if (k === 2) t.command({ op: 'release', faction: 2 });
+    if (k === 4) t.command({ op: 'claim', faction: 2 });
+    t.step();
+    fps.push(t.fingerprint());
+    k++;
+  }
+  assert.ok(t.st.final && t.st.final.length === 4);
+  assert.equal(t.nameOf(1), 'Ben');
+  const u = createCampaignTable(e, { seed: 'mixed', players: ['North', 'South', 'East'], humans: [0, 1, 2], rivals: 1, computer: 'collector' });
+  const seen = [];
+  for (const c of t.log) { follow(u, c); if (c.op === 'step') seen.push(u.fingerprint()); }
+  assert.deepEqual(seen, fps);
+  assert.equal(tableFrom(e, JSON.parse(JSON.stringify(t.save()))).fingerprint(), t.fingerprint());
+  // The computer played seat 2 while it was away: it hung what it had.
+  assert.ok(t.st.museums[2].cells.some(Boolean));
+});
+
+test('together: a curator alone at a table plays exactly as the solo campaign does', async () => {
+  const c = (await mini()).campaign;
+  const solo = c.newCampaign({ seed: 'alone', players: ['careful-1'], timeline: 'history' });
+  while (!solo.over) {
+    CAMPAIGN_STRATEGIES.careful(c, solo, 0, pickRng('alone', 0, solo.turn, 'careful'));
+    c.apply(solo, { seat: 0, type: 'end' });
+  }
+  const t = createCampaignTable({ campaign: c }, { seed: 'alone', players: ['careful-1'], humans: [], computer: 'careful' });
+  while (!t.over) t.step();
+  assert.equal(c.fingerprint(t.st), c.fingerprint(solo));
 });

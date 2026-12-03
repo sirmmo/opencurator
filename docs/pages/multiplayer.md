@@ -1,0 +1,74 @@
+# Playing together online
+
+OpenCurator games are played online on the [Lilienstern room server](https://github.com/sirmmo/lilienstern/tree/main/crates/lilienstern-server), which runs rooms, not games. A room keeps an ordered log of commands and sends each to everyone; every browser runs the same engine on that log and arrives at the same state. The engine's part is `src/table.js`: a **table** that plays a multi-seat game from a room's log. [Wunderkammer](wunderkammer.html) plays both its quick game and its campaign this way.
+
+## The room
+
+The server knows nothing of museums. It gives a room:
+
+- **seats** (`factions`): the host opens the room with the seats there are, people pick one each, the host begins; seats nobody picked are the computer's;
+- **an ordered log**: a person asks for a command (`req`); the room adds the person's seat as `faction`, keeps only the fields listed for that op (numbers, or strings of at most 64 characters), appends it to the log and sends it to everyone, in the same order;
+- **days**: a `step` command ends the day when every seated person still connected has said they are done (`ready`), or when the pace's clock runs out (`wait`, `limit-30` … `limit-600`, `run-N`); a person who has lost the line does not hold the day up;
+- **fingerprints**: after each step every browser reports a fingerprint of its state; if two differ, the room has everyone replay the log from the start;
+- **reconnecting**: a reload, or a line that comes back, gets the commands it missed (or the whole log), so the game is rebuilt where it was; a seat whose person is away can be taken over, and the host can hand it to the computer (`release`; a newcomer's `claim`).
+
+## The table
+
+```js
+import { createTable, createCampaignTable, follow } from './vendor/opencurator/src/table.js';
+
+const t = createTable(engine, { seed: 'room-1', players: ['The Ashmolean', 'The Kunsthaus'], humans: [0], computer: 'planner' });
+follow(t, { op: 'hang', faction: 0, work: t.st.hands[0][0], at: 7, turn: t.st.turn });
+follow(t, { op: 'step' });     // the room's step: every pick is made, the hands pass
+t.fingerprint();               // the same in every browser that followed the same log
+```
+
+A table holds the engine's state (`t.st`), which seats people play (`t.humans`), the names they signed with, and the log it has followed; `t.save()` and `tableFrom(engine, saved)` play the same table again. Every command the rules refuse is refused by every browser alike, and returns `{ ok: false, error }`.
+
+### The quick game: one pick is one day
+
+The draft is simultaneous. Each person sends the work they draft and the place for it:
+
+| Op | Fields | What it does |
+|---|---|---|
+| `hang` | `work`, `at`, `turn` | chooses the seat's pick for this turn (a later `hang` in the same turn replaces it); nothing is hung yet. `turn` binds the pick to its turn: one that reaches the room after the step is refused, not counted for the next pick. |
+| `swap` | `a`, `b` | the once-a-game rehang, at once |
+| `sign` | `name` | the person's name on the seat |
+
+The page sends `ready` once its `hang` has come back through the log. At the **step**, every seat's pick is made in seat order and the engine passes the hands (left, then right by round) or deals the next round:
+
+- a person's own choice, if they made one;
+- a **computer seat**'s strategy from the [simulator](measuring.html) (`random`, `greedy`, `goals`, `planner`);
+- for a person who had not chosen when the clock ran out, the **best-scoring move now** (`greedy`: the work and place with the largest preview).
+
+Picks the table makes itself draw from a generator seeded by the game's seed, the seat, the turn and the strategy (`pickRng`), never from the game's own generator, so every browser makes the same pick and the deck, goals and taste are the same whoever played.
+
+### The campaign: one turn is one day
+
+Several curators' museums share the century with the computer's rivals (`createCampaignTable`, with `rivals` from 0 to the game's). Each museum's commands apply to the state as they come, and every museum's turn happens at once:
+
+| Op | Fields | The campaign's command |
+|---|---|---|
+| `hang` | `work`, `at` | hang a stored work on an empty place |
+| `rehang` | `work`, `at` | move a hung work (exchanging it with what is there) |
+| `store` | `work` | take a work down |
+| `build` | | build the next wing |
+| `bid` | `lot`, `amount` | a sealed bid (0 withdraws it) |
+| `expedition` | `region`, `mode` | send an expedition, `permit` or `spoils` |
+| `commission` | | commission a work |
+| `lend`, `sell`, `give` | `work` | lend, sell, or give back (return) a work |
+| `answer` | `event`, `option` | answer a question (`event` is the question's id) |
+
+At the **step**, a museum whose person left is played by a campaign strategy (`careful` by default), then every museum ends its turn in seat order and it resolves once for all: the questions left unanswered take their default answers, the auction's sealed bids are opened together (people bid against each other and against the rivals' agents, the winner paying the second bid and a step), commissions and loans come in, and expeditions move. With more than one curator, the expeditions of all museums travel in one order, the one nearest its region first, then by seat, then the older, so two expeditions to the same region share its works first come, first served. A campaign with one curator plays exactly as before.
+
+## Fingerprints
+
+`t.fingerprint()` is FNV-1a over the JSON of the state, with the table's own part (the picks chosen and not yet hung, who plays which seat, the names). The engine uses only `+ − × ÷` and square roots on numbers, which every JavaScript engine computes alike, so browsers agree bit for bit; a disagreement means a browser missed or misread a command, and the room's replay mends it.
+
+## Hidden hands
+
+A hand is private in the page, as in a real draft: the others' cabinets are shown, their hands and their choices before the step are not, and nor are the other curators' bids. But every browser runs the whole game, so a determined player could read the others' hands, and the log carries each command to everyone. Truly hidden hands would need the server to deal, or a commitment scheme (a hash of the pick sent first, the pick revealed at the step); the protocol leaves room for both.
+
+## Tested
+
+OpenCurator's tests (`tests/table.test.mjs`, and the campaign's in `tests/campaign.test.mjs`) play the simultaneous draft and the hands passing, refusals, the clock's picks, computer seats with every strategy, seats changing hands, the swap, and mixed logs followed by another table to the same fingerprint after every step; the campaign's tables play turns at once, a sealed auction between two people, every op, shared expedition regions, a museum the computer takes over, and replays. Wunderkammer's tests do the same with its two thousand works, and its online play is tried in three browsers against a local room server: a whole game, a reload, a pick ended by the clock, the swap, a curator who leaves, and the fingerprints compared after every pick.

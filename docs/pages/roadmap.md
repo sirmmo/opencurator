@@ -1,6 +1,6 @@
 # Roadmap
 
-OpenCurator is built in three phases: a short game of drafting and hanging works, then the long campaign on the same engine, then online play. Each was planned so that nothing before it has to be undone.
+OpenCurator was built in three phases: a short game of drafting and hanging works, then the long campaign on the same engine, then online play. Each was planned so that nothing before it had to be undone, and nothing was.
 
 ## Phase 1: the simple game (done)
 
@@ -26,6 +26,14 @@ A museum's life over decades, a few years a turn, on the same engine and the sam
 
 Still to come: rivals that send expeditions and lend; loans between museums; a dataset that runs past 1750, so that the year filter brings new works in as the century passes.
 
-## Phase 3: online play
+## Phase 3: online play (done)
 
-Games on the [Lilienstern room server](https://github.com/sirmmo/lilienstern/tree/main/crates/lilienstern-server), which runs rooms, not games: seats, an ordered command log, a pace clock. OpenCurator fits it as it is: the state is replayed from the seed and the commands, each seat sends its own command stream (`take`, `swap`; in the campaign `hang`, `bid`, `expedition`… and `end`, which resolves a turn when every curator has sent it), and every client runs the engine and arrives at the same state. Hidden hands will need the server to deal, or a commitment scheme; the draft's picks are simultaneous, which suits rooms that collect every seat's command before resolving a turn.
+Games on the [Lilienstern room server](https://github.com/sirmmo/lilienstern/tree/main/crates/lilienstern-server), which runs rooms, not games: seats, an ordered command log, a pace clock. See [Playing together](multiplayer.html). What was built:
+
+- **The table** (`src/table.js`): a multi-seat game played from a room's log, by every browser alike; each seat's command stream; names; seats taken over and handed to the computer; a fingerprint after every step; saves of the table that replay it.
+- **The quick game online.** One pick is one of the room's days: everyone chooses at once (`hang {work, at, turn}`), the step hangs every pick and passes the hands. The once-a-game `swap` is a command. Missing picks are made alike everywhere: a computer seat's strategy from the simulator, or, for a person the clock ran out on, the best-scoring move now, from a generator seeded by the game, the seat and the pick.
+- **The campaign online.** Two to four curators' museums in the same century, with or instead of the computer's rivals; every museum's turn at once (hang, rehang, store, build, bid, send expeditions, commission, lend, sell, give back, answer), resolved by one step for all: sealed bids opened together, people against each other and the rivals; shared expedition regions, first come by distance, then seat order. A museum whose curator left is played by a campaign strategy.
+- **The room server's ops** for both (`sign`, `hang`, `swap`, `rehang`, `store`, `build`, `bid`, `expedition`, `commission`, `lend`, `sell`, `give`, `answer`).
+- **Unchanged alone**: the quick game's and the solo campaign's seeds play exactly as before (Wunderkammer's tests hold fingerprints recorded before phase 3).
+
+Still to come: hands hidden for real (the server dealing, or commitments: today a hand is private in the page, not from a determined player); rivals and loans between the curators' museums; spectators.
