@@ -9,15 +9,17 @@
 //   engine.score(st, 0).total;
 import * as E from './engine.js';
 import * as K from './campaign.js';
+import * as L from './long.js';
 
 export { loadGame, GameError, buildWorld, buildGrid, checkWorks, tasteMap, DEFAULTS } from './game.js';
 export { score, sequencePoints, matches, THEME_KINDS, GOAL_KINDS } from './rules.js';
 export { CommandError, STATE_VERSION, fingerprint, commandsOf, save } from './engine.js';
 export { seedFrom } from './rng.js';
 export { CampaignError, CAMPAIGN_VERSION, planFor, turnYears, fairPickNo } from './campaign.js';
+export { PROJECTS } from './long.js';
 export { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from './campaign-game.js';
 export { QUANTITIES as CAMPAIGN_QUANTITIES, passes } from './script.js';
-export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, roomCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, MISSING_PICK, MISSING_FAIR_PICK, STORE_AT, MISSES_TO_AUTO, AUTO_STRATEGY } from './table.js';
+export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, roomCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, LONG_OPS, MISSING_PICK, MISSING_FAIR_PICK, STORE_AT, MISSES_TO_AUTO, AUTO_STRATEGY } from './table.js';
 export const VERSION = '0.1.0';
 
 /** An engine for a loaded game. Its functions take and change a plain JSON state. */
@@ -70,7 +72,7 @@ export function createCampaign(game) {
     fingerprint: E.fingerprint,
     plan: (st, seat) => K.planFor(C, st.museums[seat].wings),
     planFor: (n) => K.planFor(C, n),
-    turnYears: (turn) => K.turnYears(C, turn),
+    turnYears: (turn, st = null) => K.turnYears(C, turn, st),
     quality: (st, seat) => K.quality(C, st, seat),
     fame: (st, id, seat = null) => K.fameOf(C, st, id, seat),
     value: (st, id, seat = null) => K.valueOf(C, st, id, seat),
@@ -91,10 +93,26 @@ export function createCampaign(game) {
     available: (st) => K.available(C, st),
     assess: (st) => K.assess(C, st),
     vogue: (st) => K.vogue(C, st),
-    unitMoney: (def) => K.unitMoney(C, def),
+    unitMoney: (def, st = null) => K.unitMoney(C, def, st),
     cardText: (st, card) => K.cardText(C, st, card),
     epilogue: (st, seat) => K.epilogue(C, st, seat),
     texts: game.campaign.texts,
+    // The long campaign (src/long.js): eras, starts, provenance, projects, bills, the record.
+    long: !!C.long,
+    era: (st) => (C.long ? L.eraNow(C, st) : null),
+    eraOf: (year) => (C.long ? C.CW.eras[L.eraIndex(C, year)] : null),
+    starts: C.CW.starts,
+    provenance: (st, seat, id) => [...L.provenanceOf(C, st, seat, id)],
+    documented: (id) => L.documented(C.works.get(id)),
+    care: (id) => L.careOf(C, C.works.get(id)),
+    bills: (st, seat) => L.billsOf(C, st, seat),
+    online: (st, seat) => L.onlineOf(C, st, seat),
+    project: (st, seat, id) => L.projectTerms(C, st, seat, id),
+    projects: (st, seat) => L.PROJECTS.map((id) => L.projectTerms(C, st, seat, id)),
+    record: (st, seat) => L.recordOf(C, st, seat),
+    capacity: (st, seat) => L.capacityOf(C, st.museums[seat]),
+    money: (x) => C.CW.money(x),
+    unescoRisk: (st, id) => !!(C.long && L.acquired(C, st, id, 'bought').gaps),
   };
 }
 export { RECORD_FIELDS, CONTEXT_COLUMNS, citation, recordRow, collectionRows, collectionJson, toCsv, csvCell, imageSource, workManifest, iiifCollection, iiifProblems, exportName, ownFacets, slug, objectPage } from './export.js';

@@ -54,19 +54,53 @@ export const QUANTITIES = {
   contested: { museum: true, doc: 'the works it kept after a request for their return' },
   sold: { museum: true, doc: 'the works it has sold' },
   returned: { museum: true, doc: 'the works it has returned' },
+  // The long campaign's (0 in a campaign without eras).
+  era: { museum: false, doc: 'the era (0 for the first [[campaign.era]])' },
+  grant: { museum: true, doc: 'its share of the era\'s public grant (1 at the start; events cut or raise it)' },
+  sponsor: { museum: true, doc: 'its sponsors (0 without; 1 for a sponsor of the era\'s size)' },
+  goodwill: { museum: true, doc: 'the goodwill of the places it has returned works to (each return, loan back or custody adds)' },
+  condition: { museum: true, doc: 'the condition of its building and works (0-100; crowds and unpaid conservation wear it)' },
+  digitised: { museum: true, doc: 'the works it has digitised' },
+  open: { museum: true, doc: '1 once it has released its images (open access)' },
+  climate: { museum: true, doc: '1 once it has climate control' },
+  shop: { museum: true, doc: '1 once it has a shop' },
+  evacuated: { museum: true, doc: 'the turns its hung works stay evacuated (0: on the walls)' },
+  crowd: { museum: true, doc: 'its visitors last turn for every visitor its hung places hold well (above 1: crowded)' },
+  looted: { museum: true, doc: 'the works it holds that were looted in a war' },
+  colonial: { museum: true, doc: 'the works it holds acquired by force or under colonial rule (spoils; excavated or bought far from home before the era of claims)' },
+  gaps: { museum: true, doc: 'the works it bought after the UNESCO rule with gaps in their provenance' },
+  claimed: { museum: true, doc: 'the works it holds that carry a real-world claim (in the data)' },
+  seized: { museum: true, doc: 'its works seized in a war and not yet recovered' },
 };
 
-const MUSEUM_STATS = ['money', 'reputation'];
+/** The provenances a filter's `prov=` may name (see long.js, provenanceOf). */
+export const PROV_WORDS = ['spoils', 'contested', 'colonial', 'looted', 'gaps', 'claimed', 'custody', 'clean', 'excavated', 'bought', 'gift', 'founding', 'partnership'];
+
+const MUSEUM_STATS = ['money', 'reputation', 'grant', 'sponsor', 'goodwill', 'condition'];
 const WORLD_STATS = ['public', 'prices'];
 const OPS = ['add', 'set', 'mul'];
 
-/** A filter of works: words `facet=value|value` (every facet must hold), and `spoils`, `contested`. */
+/**
+ * A filter of works: words `facet=value|value` (every facet must hold), and `spoils`, `contested`;
+ * in the long campaign `prov=a|b` (how the museum holds it, PROV_WORDS), `flag=a|b` (the data's
+ * provenance flags), `claimed` (a real-world claim in the data) and `looted` (a work on the market
+ * that was looted in a war).
+ */
 function filterOf(words, l, world, err) {
   const out = { tags: {}, prov: null };
   for (const x of words) {
     if (x === 'spoils' || x === 'contested' || x === 'any') { if (x !== 'any') out.prov = x; continue; }
+    if (x === 'claimed') { out.provs = ['claimed']; continue; }
+    if (x === 'looted') { out.looted = true; continue; }
     const m = /^([a-z0-9-]+)=(.+)$/.exec(x);
     if (!m) throw err(l, `expected facet=value, found ${JSON.stringify(x)}`);
+    if (m[1] === 'prov') {
+      const vs = m[2].split('|');
+      for (const v of vs) if (!PROV_WORDS.includes(v)) throw err(l, `prov=${v}: a provenance is one of ${PROV_WORDS.join(', ')}`);
+      out.provs = vs;
+      continue;
+    }
+    if (m[1] === 'flag') { out.flags = m[2].split('|'); continue; }
     const f = world.facetById.get(m[1]);
     if (!f) throw err(l, `there is no facet ${JSON.stringify(m[1])}`);
     const vs = m[2].split('|');
@@ -76,8 +110,13 @@ function filterOf(words, l, world, err) {
   return out;
 }
 
-/** Whether a work passes a filter's tags. */
-export const passes = (w, f) => !f || Object.entries(f.tags).every(([k, vs]) => vs.includes(w.tags[k]));
+/** A filter from its words in a configuration file (`era=antiquity place=near-east`). */
+export function parseFilter(text, world, where = 'campaign') {
+  return filterOf(String(text).trim().split(/\s+/).filter(Boolean), null, world, (l, m) => new ScriptError(where, 0, m));
+}
+
+/** Whether a work passes a filter's tags (and the data's provenance flags, if it names some). */
+export const passes = (w, f) => !f || (Object.entries(f.tags).every(([k, vs]) => vs.includes(w.tags[k])) && (!f.flags || (w.provenance?.flags || []).some((x) => f.flags.includes(x))));
 
 function cmpNum(w, i, l, err) {
   if (!isCmp(w[i])) throw err(l, `${w.slice(0, i).join(' ')}: expected ${CMP_WORDS.join(', ')}, found ${JSON.stringify(w[i])}`);
@@ -191,6 +230,30 @@ function effect(w, l, world, gb, err, kind) {
     if (kind !== 'decision') throw err(l, `only a decision can \`do ${v}\``);
     return { t: v, museum: true, src };
   }
+  // The long campaign's effects (long.js).
+  if (v === 'ask') {
+    if (!w[1]) throw err(l, 'expected `do ask <kind> <filter>`');
+    return { t: 'ask', kind: w[1], filter: filterOf(w.slice(2), l, world, err), museum: true, src };
+  }
+  if (v === 'question') {
+    if (!w[1]) throw err(l, 'expected `do question <kind>`');
+    return { t: 'question', kind: w[1], museum: true, src };
+  }
+  if (v === 'loot') return { t: 'loot', n: Math.max(1, Math.round(n(1))), filter: filterOf(w.slice(2), l, world, err), src };
+  if (v === 'seize') return { t: 'seize', n: Math.max(1, Math.round(n(1))), museum: true, src };
+  if (v === 'recover') return { t: 'recover', p: n(1), museum: true, src };
+  if (v === 'bomb') return { t: 'bomb', p: n(1), museum: true, src };
+  if (v === 'evacuate') return { t: 'evacuate', turns: Math.max(1, Math.round(n(1))), cost: w[2] === undefined ? 0 : n(2), museum: true, src };
+  if (v === 'exhibit') return { t: 'exhibit', boost: n(1), turns: Math.max(1, Math.round(n(2))), museum: true, src };
+  if (v === 'borrow') return { t: 'borrow', n: Math.max(1, Math.round(n(1))), turns: Math.max(1, Math.round(n(2))), filter: filterOf(w.slice(3), l, world, err), museum: true, src };
+  if (v === 'project') {
+    if (!w[1]) throw err(l, 'expected `do project <id>`');
+    return { t: 'project', id: w[1], museum: true, src };
+  }
+  if (v === 'lendback' || v === 'custody') {
+    if (kind !== 'decision') throw err(l, `only a decision can \`do ${v}\``);
+    return { t: v, turns: v === 'lendback' ? Math.max(1, Math.round(n(1))) : 0, museum: true, src };
+  }
   if (v === 'raise') {
     if (!w[1]) throw err(l, 'raise needs an event id');
     return { t: 'raise', id: w[1], src, no: l.no };
@@ -278,7 +341,7 @@ export function checkBlocks({ events, decisions }, texts) {
   for (const b of [...events, ...decisions]) {
     for (const x of b.effects) {
       if (x.t === 'raise' && texts && !texts[x.id]) errors.push(`${b.file}:${x.no}: raise ${x.id}: no text for it in the texts file`);
-      if ((x.t === 'offer' && !kinds.has(x.kind)) || (x.t === 'request' && !kinds.has('request'))) errors.push(`${b.file}:${b.no}: ${x.src}: no decision is \`for ${x.t === 'request' ? 'request' : x.kind}\``);
+      if (((x.t === 'offer' || x.t === 'ask' || x.t === 'question') && !kinds.has(x.kind)) || (x.t === 'request' && !kinds.has('request'))) errors.push(`${b.file}:${b.no}: ${x.src}: no decision is \`for ${x.t === 'request' ? 'request' : x.kind}\``);
     }
   }
   return errors;

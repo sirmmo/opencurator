@@ -17,6 +17,7 @@
 // else it passes. The idle curator always passes.
 import { seedFrom, rand } from './rng.js';
 import { quality as qualityOf, planFor } from './campaign.js';
+import { projectTerms, eraNow, provenanceOf } from './long.js';
 
 /** Hangs every stored work it can, each where it adds most quality. */
 function hangBest(c, st, seat) {
@@ -67,7 +68,8 @@ function upgrade(c, st, seat, margin) {
 }
 
 /** The stored works, least valuable first. */
-const storedByValue = (c, st, seat) => st.museums[seat].store.slice().sort((a, b) => c.value(st, a, seat) - c.value(st, b, seat) || (a < b ? -1 : 1));
+const ownFree = (m, id) => !m.prov[id]?.borrowed && !m.prov[id]?.custody;
+const storedByValue = (c, st, seat) => st.museums[seat].store.filter((id) => ownFree(st.museums[seat], id)).sort((a, b) => c.value(st, a, seat) - c.value(st, b, seat) || (a < b ? -1 : 1));
 
 /** The best region for an expedition now: the works it may bring, against its price and the odds of losing it. */
 function bestRegion(c, st, seat, mode, r) {
@@ -83,8 +85,13 @@ function bestRegion(c, st, seat, mode, r) {
 }
 
 function answerAll(c, st, seat, prefer) {
-  for (const q of c.questions(st, seat)) {
-    const want = prefer[q.kind] ?? null;
+  if (st.long) prefer = { ...LONG_ANSWERS[LONG_STYLE[seat] || 'careful'](c, st, seat), ...prefer };
+  for (const q0 of c.questions(st, seat)) {
+    // Each question's answers as they stand now (an earlier answer may have spent the money).
+    const q = c.questions(st, seat).find((x) => x.id === q0.id);
+    if (!q) continue;
+    let want = prefer[q.kind] ?? null;
+    if (typeof want === 'function') want = want(q);
     const choice = q.choices.find((x) => x.name === want && x.ok) || q.choices.find((x) => x.default);
     c.apply(st, { seat, type: 'decide', id: q.id, choice: choice.name });
   }
@@ -129,14 +136,14 @@ function bidAll(c, st, seat, k, reserve) {
 function maybeBuild(c, st, seat, reserve, fill) {
   const m = st.museums[seat];
   const next = c.wingPrices(st, seat).find((w) => w.next);
-  if (!next) return;
+  if (!next || next.notYet) return;
   const waiting = m.store.length + m.expeditions.length * 3 + m.loans.length;
   if (m.money >= next.cost + reserve && !m.cells.includes(null) && waiting >= fill * next.places) c.apply(st, { seat, type: 'build' });
 }
 
 function lendSpare(c, st, seat, keep) {
   const m = st.museums[seat];
-  const xs = m.store.slice().sort((a, b) => c.value(st, b, seat) - c.value(st, a, seat) || (a < b ? -1 : 1));
+  const xs = m.store.filter((id) => ownFree(m, id)).sort((a, b) => c.value(st, b, seat) - c.value(st, a, seat) || (a < b ? -1 : 1));
   for (const id of xs) {
     if (m.store.length <= keep) break;
     const t = c.loanTerms(st, seat, id);
@@ -156,7 +163,7 @@ function sellSpare(c, st, seat, keep) {
 /** Whether the museum has room for more: empty places (and the next wing's, if it means to build) against what is coming. */
 function wantMore(c, st, seat, slack, wing = true) {
   const m = st.museums[seat];
-  const next = wing ? c.wingPrices(st, seat).find((w) => w.next) : null;
+  const next = wing ? c.wingPrices(st, seat).find((w) => w.next && !w.notYet) : null;
   const room = m.cells.filter((x) => x === null).length + (next && m.money >= next.cost ? next.places : 0);
   const coming = m.store.length + m.expeditions.reduce((a, x) => a + (x.finds.length || (x.mode === 'spoils' ? c.world.expedition.spoils_finds : c.world.expedition.finds)), 0) + m.commissions.length;
   return coming < room + slack;
@@ -205,6 +212,56 @@ export const CAMPAIGN_FAIR = {
   seller: (c, st, seat) => fairPick(c, st, seat, { reserve: 150, min: 3 }),
   nowings: (c, st, seat) => fairPick(c, st, seat, { reserve: 300, min: 5, wings: false }),
 };
+
+// ------------------------------------------------------------------------------------- the long campaign
+// Each strategy's way with the long campaign's questions and projects (LONG_STYLE says which a
+// seat plays: set by playCampaign). careful: evacuates, returns what is claimed (or lends it back),
+// funds every project of its age, rewrites its displays, drops a protested sponsor, caps its crowds;
+// collector: keeps what it can (joint custody when it can pay), funds what brings visitors;
+// spoiler: keeps everything, never evacuates; seller: sells its storeroom down, funds the shop and
+// tours; idle and nowings as careful in their answers, idle funds nothing.
+
+export const LONG_STYLE = [];
+
+const eraNo = (st) => st.era || 0;
+const LONG_ANSWERS = {
+  careful: (c, st) => ({
+    evacuate: 'evacuate-collection', claim: eraNo(st) >= 3 ? 'lend-back' : 'return-claim', request: 'return-it', exhibition: 'host-exhibition', sponsor: 'accept-sponsor',
+    protest: 'drop-sponsor', crowds: 'timed-tickets', display: 'rewrite-labels', 'open-access': 'release-images', conservators: 'send-conservators', security: 'audit-security', 'digital-offer': 'accept-digital',
+  }),
+  collector: (c, st) => ({
+    evacuate: 'evacuate-collection', claim: 'joint-custody', exhibition: 'host-exhibition', sponsor: 'accept-sponsor', protest: 'keep-sponsor', crowds: 'let-them-come', display: 'leave-labels',
+    'open-access': 'release-images', conservators: 'keep-conservators', security: 'audit-security', 'digital-offer': 'accept-digital',
+  }),
+  spoiler: () => ({ evacuate: 'stay-open', claim: 'keep-claim', exhibition: 'host-exhibition', sponsor: 'accept-sponsor', protest: 'keep-sponsor', crowds: 'let-them-come', display: 'leave-labels', 'open-access': 'keep-images', security: 'trust-security' }),
+  seller: () => ({ evacuate: 'evacuate-collection', claim: 'return-claim', exhibition: 'host-exhibition', sponsor: 'accept-sponsor', protest: 'keep-sponsor', crowds: 'timed-tickets', 'open-access': 'release-images', security: 'audit-security' }),
+  idle: () => ({}),
+};
+LONG_ANSWERS.nowings = LONG_ANSWERS.careful;
+
+/** The long campaign's projects and storeroom, by style: fund what its age offers when it can spare the money; keep the storeroom in bounds. */
+function longTurn(c, st, seat, style) {
+  if (!st.long || style === 'idle') return;
+  const m = st.museums[seat];
+  const want = { careful: ['climate', 'digitise', 'open', 'shop', 'tour'], nowings: ['climate', 'digitise', 'open', 'shop', 'tour'], collector: ['climate', 'digitise', 'open', 'tour'], spoiler: ['climate', 'shop', 'tour'], seller: ['shop', 'tour', 'climate', 'digitise'] }[style] || [];
+  for (const id of want) {
+    const t = projectTerms(c.context, st, seat, id);
+    if (t.ok && m.money >= t.cost * 1.6 + 500) c.apply(st, { seat, type: 'project', id });
+  }
+  if (style === 'careful' && m.timed === false && m.crowd > 1.4) c.apply(st, { seat, type: 'project', id: 'timed' });
+  // The storeroom: above what it can use, the least valuable go (clean ones; a questioned one is returned instead, by the careful).
+  const keep = { careful: 10, nowings: 10, collector: 16, spoiler: 20, seller: 4 }[style] ?? 12;
+  const xs = m.store.filter((id) => !m.prov[id]?.borrowed && !m.prov[id]?.custody);
+  if (xs.length > keep) {
+    const order = xs.sort((a, b) => c.value(st, a, seat) - c.value(st, b, seat) || (a < b ? -1 : 1));
+    for (const id of order.slice(0, xs.length - keep)) {
+      const p = provenanceOf(c.context, st, seat, id);
+      if (style === 'careful' && ['spoils', 'colonial', 'looted', 'gaps', 'claimed'].some((k) => p.has(k))) c.apply(st, { seat, type: 'return', work: id });
+      else c.apply(st, { seat, type: 'sell', work: id });
+    }
+  }
+  void eraNow;
+}
 
 export const CAMPAIGN_STRATEGIES = {
   idle: (c, st, seat) => {
@@ -271,12 +328,23 @@ export const CAMPAIGN_STRATEGIES = {
   },
   nowings: (c, st, seat, r) => CAMPAIGN_STRATEGIES.careful(c, st, seat, r, { wings: false }),
 };
+for (const [k, f] of Object.entries(CAMPAIGN_STRATEGIES)) {
+  CAMPAIGN_STRATEGIES[k] = (c, st, seat, r, opts) => {
+    if (st.long) LONG_STYLE[seat] = k;
+    f(c, st, seat, r, opts);
+    if (st.long && !st.over) { LONG_STYLE[seat] = k; try { longTurn(c, st, seat, k); } catch { /* a project refused: the turn goes on */ } }
+  };
+}
 
 /** Plays one campaign to the end; `strategies` is one name per curator. Returns the final state. */
 export function playCampaign(c, seed, strategies, opts = {}) {
-  const st = c.newCampaign({ seed, players: strategies.map((s, i) => `${s}-${i + 1}`), timeline: opts.timeline || 'history', rivals: opts.rivals, ...(opts.fair ? { fair: true } : {}) });
+  const st = c.newCampaign({ seed, players: strategies.map((s, i) => `${s}-${i + 1}`), timeline: opts.timeline || 'history', rivals: opts.rivals, ...(opts.fair ? { fair: true } : {}), ...(opts.start !== undefined ? { start: opts.start } : {}) });
   const rs = strategies.map((s, i) => ({ rng: seedFrom(`${seed}/${i}/${s}`) }));
+  strategies.forEach((s, i) => { LONG_STYLE[i] = s; });
   while (!st.over) {
+    // A long campaign has no end: the simulated curators retire at `until` (or after `turns`).
+    if (st.long && !(st.fair && st.fair.open) && ((opts.until && st.year >= opts.until) || (opts.turns && st.turn >= opts.turns))) { c.apply(st, { seat: 0, type: 'retire' }); break; }
+    if (opts.each) opts.each(st);
     if (st.fair && st.fair.open) {
       strategies.forEach((s, seat) => {
         if (!st.fair.open || st.fair.chosen[seat] !== undefined) return;
@@ -337,6 +405,60 @@ export function simulateCampaign(c, { games = 20, strategies = Object.keys(CAMPA
     });
   }
   return out;
+}
+
+/**
+ * Long campaigns (src/long.js): for each start and strategy, `games` campaigns played solo against
+ * the rivals until `until` (a year), then retired. Each game's figures: its place and standing in
+ * every era, its money at the start of each era, its claims and how it answered them, what it spent
+ * on conservation, the storeroom, insurance and the rest, its bills unpaid, and the time a turn took.
+ */
+export function simulateLong(c, { games = 6, strategies = ['careful', 'collector', 'spoiler', 'seller', 'idle'], starts = c.world.starts.map((x) => x.id), seed = 'long', until = 2116, timeline = 'history' } = {}) {
+  const out = [];
+  for (const start of starts) {
+    for (const s of strategies) {
+      const rows = [];
+      for (let g = 0; g < games; g++) {
+        const money = {};
+        let lowest = Infinity; let unpaidTurns = 0;
+        const t0 = Date.now();
+        const st = playCampaign(c, `${seed}-${start}-${s}-${g}`, [s], { start, until, timeline, each: (x) => {
+          const m = x.museums[0];
+          const era = x.long ? c.context.CW.eras[x.era].id : '';
+          if (!(era in money)) money[era] = m.money;
+          lowest = Math.min(lowest, m.money);
+          if (m.unpaid) unpaidTurns++;
+        } });
+        const ms = (Date.now() - t0) / Math.max(1, st.turn);
+        const m = st.museums[0];
+        const qs = (st.answered || []).filter((q) => q.seat === 0 && q.kind === 'claim');
+        const answers = {};
+        for (const q of qs) answers[q.answer] = (answers[q.answer] || 0) + 1;
+        const eras = Object.fromEntries(st.eraStand.map((e) => { const r = e.rows.find((x) => x.seat === 0); return [e.era, r ? { place: r.place, of: e.rows.length, standing: r.standing } : null]; }));
+        rows.push({ turns: st.turn, ms, eras, money, end: m.money, lowest, unpaidTurns, claims: qs.length, answers, flows: m.record.flows || {}, reputation: m.reputation, condition: m.condition, works: m.cells.filter(Boolean).length + m.store.length, stored: m.store.length, wings: m.wings, firsts: Object.values(st.firsts).filter((f) => f.seat === 0).length, returned: m.returned.length });
+      }
+      out.push({ start, strategy: s, games, rows });
+    }
+  }
+  return out;
+}
+
+/** The long campaigns' summary as text. */
+export function reportLong(results) {
+  const f0 = (x) => Math.round(x).toLocaleString('en');
+  const lines = [];
+  const eras = [...new Set(results.flatMap((r) => r.rows.flatMap((x) => Object.keys(x.eras))))];
+  lines.push(`start strategy   | place in each era (mean; ${eras.join(', ')}) | money at each era's start | lowest  unpaid | claims: answers | spent a game: conservation, storeroom, insurance, upkeep | end: rep cond works stored wings | ms/turn`);
+  for (const r of results) {
+    const mean = (f) => r.rows.reduce((a, x) => a + f(x), 0) / r.rows.length;
+    const places = eras.map((e) => { const xs = r.rows.map((x) => x.eras[e]).filter(Boolean); return xs.length ? (xs.reduce((a, x) => a + x.place, 0) / xs.length).toFixed(1) : '-'; }).join(' ');
+    const money = eras.map((e) => { const xs = r.rows.map((x) => x.money[e]).filter((v) => v !== undefined); return xs.length ? f0(xs.reduce((a, b) => a + b, 0) / xs.length) : '-'; }).join(' ');
+    const answers = {};
+    for (const x of r.rows) for (const [k, v] of Object.entries(x.answers)) answers[k] = (answers[k] || 0) + v / r.rows.length;
+    const flow = (k) => f0(-mean((x) => x.flows[k] || 0));
+    lines.push(`${r.start} ${r.strategy.padEnd(9)} | ${places} | ${money} | ${f0(mean((x) => x.lowest)).padStart(6)} ${mean((x) => x.unpaidTurns).toFixed(1).padStart(5)} | ${mean((x) => x.claims).toFixed(1)}: ${Object.entries(answers).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') || '-'} | ${flow('conservation')}, ${flow('storeroom')}, ${flow('insurance')}, ${flow('upkeep')} | ${mean((x) => x.reputation).toFixed(0)} ${mean((x) => x.condition).toFixed(0)} ${mean((x) => x.works).toFixed(0)} ${mean((x) => x.stored).toFixed(0)} ${mean((x) => x.wings).toFixed(1)} | ${mean((x) => x.ms).toFixed(1)}`);
+  }
+  return lines.join('\n');
 }
 
 /** The summary as text, as the docs show it. */

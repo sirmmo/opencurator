@@ -15,8 +15,10 @@ import { seedFrom, rand, randInt } from './rng.js';
 import { newState, step, addUnit, sync } from './glassbox.js';
 import { score } from './rules.js';
 import { buildGrid, tasteMap } from './game.js';
-import { passes, QUANTITIES } from './script.js';
+import { passes, QUANTITIES, parseFilter } from './script.js';
 import { cmpTest } from './glassbox.js';
+import * as L from './long.js';
+const LONG = L;
 
 export const CAMPAIGN_VERSION = 1;
 export class CampaignError extends Error {}
@@ -44,7 +46,10 @@ export function campaignContext(game) {
     res: Object.fromEntries(K.gb.resources.map((r, i) => [r.id, i])),
     events: K.events, decisions: K.decisions, eventByName: new Map(K.events.map((e) => [e.name, e])),
     order: game.works.map((w) => w.id),
+    long: !!CW.long,
   };
+  C.valueOfNow = (st, id, seat) => valueOf(C, st, id, seat);
+  if (C.long) C.unescoFilters = list(CW.claims.unesco).map((t) => parseFilter(t, W, 'campaign.claims.unesco'));
   // Fame, from the data: a known maker, on Wikidata, the age, the rarity of a culture or kind.
   const F = CW.fame;
   const rareFacets = list(F.rare_facets || ['culture', 'type']).filter((f) => W.facetById.has(f));
@@ -106,10 +111,10 @@ const shuffle = (st, xs) => {
 };
 const drawFrom = (st, xs) => (xs.length ? xs[randInt(st, xs.length)] : null);
 
-/** The years a turn spans: [first, last]. */
-export function turnYears(C, turn) {
-  const a = C.CW.start + turn * C.CW.years;
-  return [a, Math.min(a + C.CW.years - 1, C.CW.end - 1)];
+/** The years a turn spans: [first, last] (from the state's own start, in a long campaign). */
+export function turnYears(C, turn, st = null) {
+  const a = (st && st.start !== undefined ? st.start : C.CW.start) + turn * C.CW.years;
+  return [a, C.CW.end === null ? a + C.CW.years - 1 : Math.min(a + C.CW.years - 1, C.CW.end - 1)];
 }
 
 /**
@@ -125,6 +130,9 @@ export function newCampaign(C, opts = {}) {
   const timeline = opts.timeline || CW.timelines[0] || 'history';
   if (!CW.timelines.includes(timeline)) fail(`no ${JSON.stringify(timeline)} timeline: ${CW.timelines.join(' or ')}`);
   const nRivals = Math.min(opts.rivals ?? CW.rivals.length, CW.rivals.length);
+  // The long campaign begins in one of its starts' years.
+  const start = C.long ? L.startOf(C, opts.start) : null;
+  if (C.long && !start) fail(`no start ${JSON.stringify(opts.start)}: ${CW.starts.map((x) => x.id).join(', ')}`);
   const st = {
     engine: 'opencurator', mode: 'campaign', version: CAMPAIGN_VERSION, game: W.id,
     seed, rng: seedFrom(`${seed}/campaign`), timeline, turn: 0, year: CW.start, over: false,
@@ -134,18 +142,21 @@ export function newCampaign(C, opts = {}) {
   st.setup = { seed, players: names, timeline, rivals: nRivals };
   // The dealers' fair: only in a campaign that has it, so that one without plays as it always did.
   if (opts.fair) st.setup.fair = true;
+  if (C.long) st.setup.start = start.id;
   const base = planFor(C, 1);
   const museum = (name, home, money, reputation, rival) => ({
     name, home, rival, money, reputation, wings: 1, cells: new Array(base.grid.cells.length).fill(null), store: [], loans: [], expeditions: [], commissions: [],
     prov: {}, sold: [], returned: [], lostWorks: 0, quality: 0, visitors: 0, visitorsTotal: 0, ledger: [], books: [], bids: {},
   });
-  for (const n of names) st.museums.push(museum(n, W.museum.home, CW.campaign.money, CW.campaign.reputation, null));
-  for (const r of CW.rivals.slice(0, nRivals)) st.museums.push(museum(r.name, r.home, r.money, r.reputation, r.id));
+  for (const n of names) st.museums.push(museum(n, W.museum.home, start ? start.money : CW.campaign.money, start ? start.reputation : CW.campaign.reputation, null));
+  for (const r of CW.rivals.slice(0, nRivals)) st.museums.push(museum(r.name, r.home, start && start.rival_money !== null ? start.rival_money : r.money, r.reputation, r.id));
+  if (C.long) L.setupLong(C, st, start);
   st.ended = st.museums.map((m) => m.rival !== null);
   st.goals = shuffle(st, W.goals.map((g) => g.id)).slice(0, Math.min(CW.campaign.goals, W.goals.length));
   // The random timeline: the dated events' years dealt among them, chains kept in order.
   const dated = C.events.filter((e) => e.year !== null);
-  if (timeline === 'random') {
+  if (C.long) L.datedYears(C, st, dated, timeline, shuffle);
+  else if (timeline === 'random') {
     const ys = shuffle(st, dated.map((e) => e.year));
     dated.forEach((e, i) => { st.years[e.name] = ys[i]; });
     for (let pass = 0; pass < dated.length; pass++) {
@@ -170,8 +181,9 @@ export function newCampaign(C, opts = {}) {
     if (homes.has(t.key)) st.gb.maps[t.map][homes.get(t.key)] += T.origin;
     if (W.home >= 0) st.gb.maps[t.map][W.home] += rand(st) * T.jitter;
   }
-  // The founding collections.
-  st.museums.forEach((m, seat) => {
+  // The founding collections (in a long campaign, a start's: acquired over the years before it).
+  if (C.long) L.found(C, st, start, helpers(C, st));
+  else st.museums.forEach((m, seat) => {
     for (let i = 0; i < CW.founding.n; i++) {
       const pool = available(C, st).filter((w) => !CW.founding.where || passes(w, { tags: Object.fromEntries(Object.entries(CW.founding.where).map(([k, v]) => [k, list(v)])) }));
       const w = drawFrom(st, pool);
@@ -218,27 +230,32 @@ export function vogue(C, st) {
 
 /** The works that can come into play now: made by the end of this turn, held by nobody, not gone. */
 export function available(C, st) {
-  const [, last] = turnYears(C, st.turn);
+  const [, last] = turnYears(C, st.turn, st);
   const out = [];
-  for (const id of C.order) {
-    if (id in st.held || id in st.gone) continue;
-    const w = C.works.get(id);
-    if ((w.year_end ?? w.year) > last) continue;
-    out.push(w);
+  const away = st.away || null;
+  // Each work's year, in the order of the works, found once: the year is the cheapest test.
+  const ye = C.yearEnd || (C.yearEnd = C.order.map((id) => { const w = C.works.get(id); return w.year_end ?? w.year; }));
+  const { held, gone } = st;
+  for (let i = 0; i < ye.length; i++) {
+    if (ye[i] > last) continue;
+    const id = C.order[i];
+    if (id in held || id in gone) continue;
+    if (away && away[id] > st.turn) continue;
+    out.push(C.works.get(id));
   }
   return out;
 }
 
 /** A work comes into a museum's storeroom, with its provenance. */
-function receive(C, st, seat, id, prov) {
+export function receive(C, st, seat, id, prov) {
   const m = st.museums[seat];
   st.held[id] = seat;
   m.store.push(id);
-  m.prov[id] = { how: prov.how, turn: st.turn, year: st.year, from: prov.from ?? null, price: prov.price ?? null, contested: false, renown: 0, ...(prov.extra || {}) };
+  m.prov[id] = { how: prov.how, turn: st.turn, year: st.year, from: prov.from ?? null, price: prov.price ?? null, contested: false, renown: 0, ...(st.long ? L.acquired(C, st, id, prov.how) : {}), ...(prov.extra || {}) };
 }
 
 /** A work leaves a museum (wherever it is in it). */
-function release(st, seat, id) {
+export function release(st, seat, id) {
   const m = st.museums[seat];
   const c = m.cells.indexOf(id);
   if (c >= 0) m.cells[c] = null;
@@ -247,8 +264,8 @@ function release(st, seat, id) {
   delete st.held[id];
 }
 
-const where = (m, id) => (m.cells.includes(id) ? 'hung' : m.store.includes(id) ? 'stored' : m.loans.some((l) => l.work === id) ? 'loaned' : null);
-const ledger = (m, k, label, amount) => { if (amount) m.ledger.push({ k, label, amount: round(amount) }); };
+export const where = (m, id) => (m.cells.includes(id) ? 'hung' : m.store.includes(id) ? 'stored' : m.loans.some((l) => l.work === id) ? 'loaned' : null);
+export const ledger = (m, k, label, amount) => { if (amount) m.ledger.push({ k, label, amount: round(amount) }); };
 
 // ------------------------------------------------------------------------------------- what things are worth
 
@@ -261,8 +278,15 @@ export function fameOf(C, st, id, seat = null) {
 
 /** How much the public at a place likes a work's tags: the taste maps, summed over its facets. */
 export function interest(C, st, w, place = C.W.home) {
+  // The maps of a work's tags, in the order of C.tagMaps (so the sum is the same, bit for bit), found once.
+  let ms = C.mapsOf && C.mapsOf.get(w.id);
+  if (!ms) {
+    ms = [];
+    for (const t of C.tagMaps) if (t.map !== null && w.tags[t.facet] === t.value) ms.push(t.map);
+    (C.mapsOf ||= new Map()).set(w.id, ms);
+  }
   let v = 0;
-  for (const t of C.tagMaps) if (t.map !== null && w.tags[t.facet] === t.value) v += st.gb.maps[t.map][place];
+  for (const mi of ms) v += st.gb.maps[mi][place];
   return v;
 }
 
@@ -270,7 +294,8 @@ export function interest(C, st, w, place = C.W.home) {
 export function valueOf(C, st, id, seat = null) {
   const E = C.CW.economy;
   const w = C.works.get(id);
-  return round((E.value_base + E.value_fame * fameOf(C, st, id, seat).points) * (1 + E.value_taste * interest(C, st, w)) * st.world.prices);
+  const long = st.long ? L.eraNow(C, st).prices * (st.looted[id] ? C.CW.claims.loot_discount : 1) : 1;
+  return round((E.value_base + E.value_fame * fameOf(C, st, id, seat).points) * (1 + E.value_taste * interest(C, st, w)) * st.world.prices * long);
 }
 
 /** A museum's quality now: its plan's score (as the quick game's) plus the fame of what is hung, and the visitors it draws. */
@@ -283,10 +308,21 @@ export function quality(C, st, seat, cells = null) {
   const s = score(plan.world, ws, { goals: st.goals, vogue: st.vogue });
   let fame = 0; let appeal = 0;
   const home = C.W.placeIndex.get(m.home);
-  for (const id of ids) if (id !== null) { fame += fameOf(C, st, id, seat).points; appeal += interest(C, st, C.works.get(id), home); }
+  for (const id of ids) if (id !== null) { fame += C.fame.get(id).points + (m.prov[id]?.renown || 0); appeal += interest(C, st, C.works.get(id), home); }
   const q = s.total + E.fame_weight * fame;
   const draw = q + E.taste_weight * appeal;
   const repFactor = E.rep_base + E.rep_scale * m.reputation;
+  if (st.long) {
+    // The long campaign: tourism, condition, evacuation, exhibitions and protests; timed tickets cap the crowds.
+    const contested = ids.filter((id) => id !== null && m.prov[id]?.contested && !m.prov[id]?.custody).length;
+    const k = L.visitorFactor(C, st, seat, contested);
+    let visitors = round(draw * E.visitors_per_point * repFactor * st.world.public * k);
+    const cap = L.capacityOf(C, { cells: ids });
+    const capped = m.timed && visitors > cap * C.CW.timed.cap;
+    if (capped) visitors = round(cap * C.CW.timed.cap);
+    const era = L.eraNow(C, st);
+    return { score: s, fame, appeal, quality: round(q), draw, repFactor, public: st.world.public, tourism: era.tourism, factor: k, capped, visitors, tickets: round(visitors * E.ticket * era.ticket) };
+  }
   const visitors = round(draw * E.visitors_per_point * repFactor * st.world.public);
   return { score: s, fame, appeal, quality: round(q), draw, repFactor, public: st.world.public, visitors, tickets: round(visitors * E.ticket) };
 }
@@ -300,7 +336,7 @@ export function wingPrices(C, st, seat) {
     const k = i + 1;
     const plan = planFor(C, k + 1);
     const places = plan.grid.wingOf.filter((x) => x === k).length;
-    return { k, name: w.name, text: w.text, cost: C.CW.wingCost(k), places, rooms: w.roomDefs.length, built: m.wings > k, next: m.wings === k };
+    return { k, name: w.name, text: w.text, cost: C.CW.wingCost(k), places, rooms: w.roomDefs.length, built: m.wings > k, next: m.wings === k, from: w.from ?? null, notYet: !!w.from && w.from > turnYears(C, st.turn, st)[1] };
   });
 }
 
@@ -337,18 +373,18 @@ export function route(C, st, from, to) {
 
 /** The risk of crossing from place a to b now: the route's own, plus the Risk map at b. */
 export function stepRisk(C, st, a, b) {
-  const base = C.CW.routeRisk.get(a < b ? `${a}|${b}` : `${b}|${a}`) ?? 0.02;
+  const base = (C.CW.routeRisk.get(a < b ? `${a}|${b}` : `${b}|${a}`) ?? 0.02) * (st.long ? L.eraNow(C, st).expedition_risk : 1);
   const ri = C.gb.map('Risk');
   return clamp(base + (ri === null ? 0 : st.gb.maps[ri][b]), 0, 0.95);
 }
 
 /** The turns an expedition takes, with no delays: out, digging, back. */
-function plannedTurns(X, d, mode) {
+function plannedTurns(X, d, mode, speed = X.speed) {
   const dig = mode === 'spoils' ? X.spoils_dig : X.dig;
   let turns = 0; let at = 0; let leg = 'out'; let digLeft = 0;
   for (let guard = 0; guard < 100; guard++) {
     turns++;
-    let moves = X.speed;
+    let moves = speed;
     if (leg === 'dig') { digLeft--; if (digLeft <= 0) leg = 'back'; continue; }
     while (moves > 0) {
       if (leg === 'out') { at++; moves--; if (at === d) { if (dig > 0) { leg = 'dig'; digLeft = dig; break; } leg = 'back'; } } else { at--; moves--; if (at === 0) return turns; }
@@ -358,11 +394,13 @@ function plannedTurns(X, d, mode) {
 }
 
 /** The money GlassBox's unit rules take from a museum each turn for one unit of a kind. */
-export function unitMoney(C, def) {
+export function unitMoney(C, def, st = null) {
   const d = C.gb.unit(def);
   const res = C.res.Money;
+  // A rule that tests the year (the long campaign's wages) counts only in its years.
+  const yearOk = (r) => r.body.globalTests.every((t) => C.res.Year === undefined || t.resource !== C.res.Year || !st || cmpTest(t.cmp, st.year, t.value));
   let v = 0;
-  for (const r of C.gb.unitRules) if (r.units.includes(d)) for (const i of r.body.inputs) if (i.resource === res) v += i.amount;
+  for (const r of C.gb.unitRules) if (r.units.includes(d) && yearOk(r)) for (const i of r.body.inputs) if (i.resource === res) v += i.amount;
   return v;
 }
 
@@ -375,23 +413,27 @@ export function expeditionPlan(C, st, seat, region, mode = 'permit') {
   if (region === m.home) return { ok: false, why: 'the museum is there already: buy at the auction instead' };
   const path = route(C, st, m.home, region);
   const pool = available(C, st).filter((w) => w.tags.place === region).length;
-  if (!path) return { ok: false, why: (st.closed[region] ?? -1) > st.turn ? `${W.places[W.placeIndex.get(region)].name} is closed (until ${turnYears(C, st.closed[region])[0]})` : 'no way there now', pool };
+  if (!path) return { ok: false, why: (st.closed[region] ?? -1) > st.turn ? `${W.places[W.placeIndex.get(region)].name} is closed (until ${turnYears(C, st.closed[region], st)[0]})` : 'no way there now', pool };
   const d = path.length - 1;
   const spoils = mode === 'spoils';
-  const cost = round((X.cost + X.step_cost * d) * (spoils ? X.spoils_cost : 1));
+  const era = st.long ? L.eraNow(C, st) : null;
+  // The long campaign: the era's costs and finds; goodwill makes partners cheaper.
+  const eraCost = era ? era.expedition_cost * Math.max(0.6, 1 - 0.05 * m.goodwill) : 1;
+  const cost = round((X.cost + X.step_cost * d) * (spoils ? X.spoils_cost : 1) * eraCost);
   let keep = 1; let onTime = 1;
   const legs = [];
   for (let i = 0; i < d; i++) legs.push([path[i], path[i + 1]]);
   for (let i = d; i > 0; i--) legs.push([path[i], path[i - 1]]);
   for (const [a, b] of legs) { keep *= 1 - stepRisk(C, st, a, b); onTime *= 1 - X.delay; }
-  const finds = Math.min(spoils ? X.spoils_finds : X.finds, pool);
-  const turns = plannedTurns(X, d, mode);
+  const finds = Math.min(era ? Math.max(1, round((spoils ? X.spoils_finds : X.finds) * era.expedition_finds)) : spoils ? X.spoils_finds : X.finds, pool);
+  const turns = plannedTurns(X, d, mode, X.speed + (era ? era.expedition_speed : 0));
   const out = {
     ok: true, region, mode, path: path.map((p) => W.places[p].id), steps: d, cost, turns,
     lost: 1 - keep, delayed: 1 - onTime, finds, pool, reputation: spoils ? -X.spoils_rep * finds : 0,
-    wages: round(unitMoney(C, 'expedition') * turns), max: X.max, under: m.expeditions.length,
+    wages: round(unitMoney(C, 'expedition', st) * turns), max: X.max, under: m.expeditions.length,
   };
-  if (m.money < cost) { out.ok = false; out.why = `it costs £${cost}; the museum has £${m.money}`; }
+  if (m.money < cost) { out.ok = false; out.why = `it costs ${C.CW.money(cost)}; the museum has ${C.CW.money(m.money)}`; }
+  if (era && spoils && !era.spoils) { out.ok = false; out.why = era.spoils_label || 'the age of spoils is over'; }
   if (m.expeditions.length >= X.max) { out.ok = false; out.why = `${X.max} expeditions are out already`; }
   if (!pool) { out.ok = false; out.why = 'nothing more is to be found there'; }
   return out;
@@ -428,7 +470,9 @@ export function loanTerms(C, st, seat, id) {
   const L = C.CW.loan;
   const m = st.museums[seat];
   const fee = round(L.fee * valueOf(C, st, id, seat));
-  const why = m.reputation < L.min_reputation ? `lenders' trust needs a reputation of ${L.min_reputation}` : m.loans.length >= L.slots ? `${L.slots} works are out on loan already` : null;
+  const slots = L.slots + (st.long ? LONG.eraNow(C, st).loan_slots : 0);
+  const pv = m.prov[id];
+  const why = st.long && (pv?.borrowed || pv?.custody) ? (pv.custody ? 'it is held in joint custody' : 'it is not the museum\'s to lend') : m.reputation < L.min_reputation ? `lenders' trust needs a reputation of ${L.min_reputation}` : m.loans.length >= slots ? `${slots} works are out on loan already` : null;
   return { ok: !why, why, fee, turns: L.turns, total: fee * L.turns, renown: L.fame, reputation: L.rep };
 }
 
@@ -436,8 +480,10 @@ export function loanTerms(C, st, seat, id) {
 export function saleTerms(C, st, seat, id) {
   const S = C.CW.sale;
   const pv = st.museums[seat].prov[id];
-  const doubtful = pv && (pv.how === 'spoils' || pv.contested);
-  return { money: round((doubtful ? S.spoils_share : S.share) * valueOf(C, st, id, seat)), reputation: -S.rep, doubtful };
+  const doubtful = pv && (pv.how === 'spoils' || pv.contested || (st.long && (pv.looted || pv.gaps)));
+  // In the long campaign, deaccessioning costs what its age thinks of it.
+  const rep = S.rep + (st.long ? L.eraNow(C, st).deaccession : 0);
+  return { money: round((doubtful ? S.spoils_share : S.share) * valueOf(C, st, id, seat)), reputation: -rep, doubtful };
 }
 
 // ------------------------------------------------------------------------------------- commands
@@ -456,12 +502,12 @@ export function apply(C, st, cmd) {
   const { seat } = cmd;
   seatOk(st, seat);
   const m = st.museums[seat];
-  if (st.ended[seat] && cmd.type !== 'end') fail(`${m.name} has ended this turn`);
+  if (st.ended[seat] && cmd.type !== 'end' && cmd.type !== 'retire') fail(`${m.name} has ended this turn`);
   // While the fair is on, nothing but the fair, and hanging what the storeroom holds (free, and the plan the picks are judged on).
-  if (st.fair && st.fair.open && cmd.type !== 'fair' && cmd.type !== 'hang') fail('the dealers\' fair comes first: choose a work there, or pass');
+  if (st.fair && st.fair.open && cmd.type !== 'fair' && cmd.type !== 'hang' && cmd.type !== 'retire') fail('the dealers\' fair comes first: choose a work there, or pass');
   const E = C.CW.economy;
   const pay = (k, label, amount) => {
-    if (amount > m.money) fail(`${label}: £${amount}, but the museum has £${m.money}`);
+    if (amount > m.money) fail(`${label}: ${C.CW.money(amount)}, but the museum has ${C.CW.money(m.money)}`);
     m.money -= amount;
     ledger(m, k, label, -amount);
   };
@@ -495,6 +541,7 @@ export function apply(C, st, cmd) {
     }
     case 'build': {
       if (m.wings >= C.CW.wings.length) fail('there is no wing left to build');
+      if (C.CW.wings[m.wings].from && C.CW.wings[m.wings].from > turnYears(C, st.turn, st)[1]) fail(`${C.CW.wings[m.wings].name} cannot be built before ${C.CW.wings[m.wings].from}`);
       const cost = C.CW.wingCost(m.wings);
       pay('wings', `Building ${C.CW.wings[m.wings].name}`, cost);
       addWing(C, m);
@@ -505,8 +552,8 @@ export function apply(C, st, cmd) {
       if (!lot) fail(`no lot ${cmd.lot}`);
       const amount = Math.round(Number(cmd.amount));
       if (!Number.isFinite(amount) || amount < 0) fail('a bid is a sum of money');
-      if (amount > 0 && amount < lot.reserve) fail(`the reserve is £${lot.reserve}`);
-      if (amount > m.money) fail(`a bid of £${amount}, but the museum has £${m.money}`);
+      if (amount > 0 && amount < lot.reserve) fail(`the reserve is ${C.CW.money(lot.reserve)}`);
+      if (amount > m.money) fail(`a bid of ${C.CW.money(amount)}, but the museum has ${C.CW.money(m.money)}`);
       if (amount) lot.bids[seat] = amount; else delete lot.bids[seat];
       break;
     }
@@ -537,6 +584,7 @@ export function apply(C, st, cmd) {
     }
     case 'sell': {
       workIn(cmd.work, ['hung', 'stored']);
+      if (st.long && (m.prov[cmd.work]?.borrowed || m.prov[cmd.work]?.custody)) fail(m.prov[cmd.work].custody ? 'a work held in joint custody is not the museum\'s alone to sell' : 'it is not the museum\'s to sell');
       const t = saleTerms(C, st, seat, cmd.work);
       release(st, seat, cmd.work);
       m.money += t.money;
@@ -549,9 +597,21 @@ export function apply(C, st, cmd) {
     case 'return': {
       workIn(cmd.work, ['hung', 'stored']);
       const pv = m.prov[cmd.work];
-      if (pv.how !== 'spoils' && !pv.contested) fail('only works taken as spoils, or kept after a request, are returned');
+      const can = st.long ? !pv.borrowed && !pv.custody && ['spoils', 'colonial', 'looted', 'gaps', 'contested', 'claimed'].some((x) => L.provenanceOf(C, st, seat, cmd.work).has(x)) : pv.how === 'spoils' || pv.contested;
+      if (!can) fail(st.long ? 'only works whose provenance is questioned are returned' : 'only works taken as spoils, or kept after a request, are returned');
       returnWork(C, st, seat, cmd.work, C.CW.economy.return_rep ?? 5);
       break;
+    }
+    case 'project': {
+      if (!st.long) fail('this campaign has no projects');
+      L.fundProject(C, st, seat, String(cmd.id ?? ''), helpers(C, st));
+      break;
+    }
+    case 'retire': {
+      if (!C.CW.endless) fail('this campaign ends by itself');
+      st.log.push({ seat, type: 'retire' });
+      retire(C, st);
+      return st;
     }
     case 'decide': {
       const q = st.pending.find((x) => x.id === cmd.id && x.seat === seat);
@@ -573,7 +633,7 @@ export function apply(C, st, cmd) {
       else {
         if (!f.hands[i].includes(cmd.work)) fail(`${cmd.work} is not in ${m.name}'s hand at the fair`);
         const price = fairPrice(C, st, cmd.work);
-        if (price > m.money) fail(`it costs £${price}; the museum has £${m.money}`);
+        if (price > m.money) fail(`it costs ${C.CW.money(price)}; the museum has ${C.CW.money(m.money)}`);
         const cell = cmd.cell ?? null;
         if (cell !== null) { cellOk(cell); if (m.cells[cell] !== null) fail(`place ${cell} is taken`); }
         f.chosen[seat] = { work: cmd.work, cell };
@@ -604,7 +664,7 @@ function addWing(C, m) {
 
 /** A work sold goes to a computer museum that wants it and can pay, or into private hands. */
 function sellOn(C, st, seat, id, price) {
-  const buyers = st.museums.map((m, s) => ({ m, s })).filter(({ m, s }) => s !== seat && m.rival && m.money >= price * 1.2);
+  const buyers = st.museums.map((m, s) => ({ m, s })).filter(({ m, s }) => s !== seat && m.rival && !m.dormant && m.money >= price * 1.2);
   const likes = (m) => rivalLikes(C, m, C.works.get(id));
   buyers.sort((a, b) => likes(b.m) - likes(a.m) || b.m.money - a.m.money || a.s - b.s);
   if (buyers.length && likes(buyers[0].m) > 0) {
@@ -612,7 +672,8 @@ function sellOn(C, st, seat, id, price) {
     b.m.money -= price;
     ledger(b.m, 'auction', `Bought from ${st.museums[seat].name}`, -price);
     receive(C, st, b.s, id, { how: 'bought', from: st.museums[seat].name, price });
-  } else st.gone[id] = 'sold';
+  } else if (st.long) st.away[id] = st.turn + C.CW.claims.resale;   // in a long campaign it comes back to the market, years later
+  else st.gone[id] = 'sold';
 }
 
 function returnWork(C, st, seat, id, rep) {
@@ -621,6 +682,7 @@ function returnWork(C, st, seat, id, rep) {
   st.gone[id] = 'returned';
   m.returned.push(id);
   m.reputation = clamp(m.reputation + rep, 0, 100);
+  if (st.long) { m.goodwill += 1; m.record.returned++; }
 }
 
 // ------------------------------------------------------------------------------------- the dealers' fair
@@ -648,7 +710,7 @@ export const fairPickNo = (st) => (st.fair ? st.turn * st.fair.picks + st.fair.p
 
 function dealFair(C, st) {
   const F = C.CW.fair;
-  const seats = st.museums.map((m, s) => s).filter((s) => !st.museums[s].rival || F.rivals);
+  const seats = st.museums.map((m, s) => s).filter((s) => (!st.museums[s].rival || F.rivals) && !st.museums[s].dormant);
   const pool = available(C, st);
   const weights = pool.map((w) => 1 + F.taste * interest(C, st, w));
   let total = weights.reduce((a, b) => a + b, 0);
@@ -781,6 +843,7 @@ function endTurn(C, st) {
       m.reputation = clamp(m.reputation + C.CW.loan.rep, 0, 100);
     }
     m.loans = m.loans.filter((x) => x.back > st.turn + 1);
+    if (st.long) L.comingsAndGoings(C, st, seat, helpers(C, st));
     if (!shared) advanceExpeditions(C, st, seat);
   }
   // Several curators: their expeditions travel in one order, so that two bound for the same region
@@ -791,11 +854,11 @@ function endTurn(C, st) {
     for (const { seat, x } of all) advanceOne(C, st, seat, x);
     for (const m of st.museums) m.expeditions = m.expeditions.filter((x) => x.leg !== 'home' && x.leg !== 'lost');
   }
-  for (const [seat, m] of st.museums.entries()) if (m.rival) rivalTurn(C, st, seat);
+  for (const [seat, m] of st.museums.entries()) if (m.rival && !m.dormant) rivalTurn(C, st, seat);
   economy(C, st);
   st.turn++;
   if (st.turn >= C.CW.turns) { st.over = true; st.year = C.CW.end; st.final = assess(C, st); return; }
-  st.year = turnYears(C, st.turn)[0];
+  st.year = turnYears(C, st.turn, st)[0];
   st.ended = st.museums.map((m) => m.rival !== null);
   startTurn(C, st);
 }
@@ -803,6 +866,7 @@ function endTurn(C, st) {
 /** The start of a turn: its events, then the lots on offer, then (if the campaign has it) the dealers' fair. */
 function startTurn(C, st) {
   st.lotFilter = null;
+  if (st.long) L.beginTurn(C, st, helpers(C, st));
   runEvents(C, st);
   drawLots(C, st);
   st.vogue = vogue(C, st);
@@ -820,24 +884,35 @@ function commissioned(C, st) {
 
 /** How much a computer museum likes a work: the number of its liked tags the work carries. */
 function rivalLikes(C, m, w) {
-  const r = C.CW.rivals.find((x) => x.id === m.rival);
-  if (!r) return 0;
-  return r.likes.filter((t) => { const [f, v] = t.split(':'); return w.tags[f] === v; }).length;
+  if (!m.rival) return 0;
+  // The rival's likes as [facet, value] pairs, parsed once.
+  let likes = C.likes && C.likes.get(m.rival);
+  if (!likes) {
+    const r = C.CW.rivals.find((x) => x.id === m.rival);
+    likes = r ? r.likes.map((t) => t.split(':')) : [];
+    (C.likes ||= new Map()).set(m.rival, likes);
+  }
+  let n = 0;
+  for (const [f, v] of likes) if (w.tags[f] === v) n++;
+  return n;
 }
 
 function drawLots(C, st) {
   const A = C.CW.auction;
   st.lots = [];
+  let all = null;
   for (let i = 0; i < A.lots; i++) {
-    let pool = available(C, st);
-    if (st.lotFilter) { const f = pool.filter((w) => passes(w, st.lotFilter)); if (f.length) pool = f; }
+    // The market, found once and kept as lots are drawn from it (the same list as finding it again).
+    all = all ? all.filter((w) => !(w.id in st.held)) : available(C, st);
+    let pool = all;
+    if (st.lotFilter) { const f = pool.filter((w) => passes(w, st.lotFilter) && (!st.lotFilter.looted || st.looted?.[w.id])); if (f.length) pool = f; }
     const w = drawFrom(st, pool);
     if (!w) break;
     st.held[w.id] = 'lot';
     const estimate = valueOf(C, st, w.id);
     const rivals = [];
     st.museums.forEach((m, seat) => {
-      if (!m.rival) return;
+      if (!m.rival || m.dormant) return;
       const likes = rivalLikes(C, m, w);
       const interest = (A.interest + A.like * likes) * C.CW.rivals.find((r) => r.id === m.rival).bid;
       const max = round(estimate * interest * (1 + A.jitter * (rand(st) * 2 - 1)));
@@ -916,7 +991,7 @@ function advanceOne(C, st, seat, x) {
       collect(C, st, x);
     } else if (x.leg === 'back' && x.at === 0) {
       x.leg = 'home';
-      const prov = x.mode === 'spoils' ? 'spoils' : 'excavated';
+      const prov = x.mode === 'spoils' ? 'spoils' : st.long && L.eraNow(C, st).partnership ? 'partnership' : 'excavated';
       for (const id of x.finds) { delete st.held[id]; receive(C, st, seat, id, { how: prov, from: x.region }); }
       if (x.mode === 'spoils') m.reputation = clamp(m.reputation - X.spoils_rep * x.finds.length, 0, 100);
       const tm = C.gb.map(tasteMap('place', x.region));
@@ -951,13 +1026,15 @@ function economy(C, st) {
   const s = st.gb;
   sync(gb, s, W.places.length);
   for (const [seat, m] of st.museums.entries()) {
+    if (m.dormant) continue;
     const q = quality(C, st, seat);
     m.quality = q.quality;
     m.visitors = q.visitors;
     m.visitorsTotal += q.visitors;
     m.money += q.tickets;
     ledger(m, 'tickets', `Visitors: ${q.visitors.toLocaleString('en')}`, q.tickets);
-    if (m.rival) { const st2 = CW.rivalRules.stipend; m.money += st2; ledger(m, 'patron', 'The patron\'s allowance', st2); }
+    if (m.rival) { const st2 = round(CW.rivalRules.stipend * (st.long ? L.eraNow(C, st).rival_stipend : 1)); m.money += st2; ledger(m, 'patron', 'The patron\'s allowance', st2); }
+    if (st.long) L.longSeason(C, st, seat, q, ledger);
     // The exhibited works raise their tags' taste at the museum's home.
     const home = W.placeIndex.get(m.home);
     for (const id of m.cells) {
@@ -973,15 +1050,21 @@ function economy(C, st) {
   const expected = st.museums.map(() => 0);
   const moneyRules = gb.unitRules.map((r) => r.body.inputs.filter((i) => i.resource === res.Money).reduce((a, b) => a + b.amount, 0));
   const byUnit = gb.rulesByUnit();
+  // A rule whose `test global` fails takes nothing: it is not expected (the long campaign's rules by the year).
+  const testsPass = (ri, a) => gb.unitRules[ri].body.globalTests.every((t) => cmpTest(t.cmp, a[t.resource], t.value));
+  let acct = null;
   const unit = (def, place, seat) => {
     const d = gb.unit(def);
     addUnit(gb, s, d, place, seat + 1);
-    for (const ri of byUnit[d]) expected[seat] += moneyRules[ri];
+    for (const ri of byUnit[d]) if (testsPass(ri, acct)) expected[seat] += moneyRules[ri];
   };
   for (const [seat, m] of st.museums.entries()) {
     const a = s.accounts[seat + 1];
+    acct = a;
     a[res.Money] = m.money; a[res.Reputation] = m.reputation; a[res.Visitors] = m.visitors; a[res.Quality] = m.quality;
     a[res.Public] = st.world.public; a[res.Prices] = st.world.prices;
+    if (res.Year !== undefined) a[res.Year] = st.year;
+    if (m.dormant) continue;
     const home = W.placeIndex.get(m.home);
     unit('museum', home, seat);
     // The k-th wing is k `wing` units: every wing costs more to keep than the one before.
@@ -1005,10 +1088,12 @@ function economy(C, st) {
     const paid = m.money - a[res.Money];
     m.money = round(a[res.Money]);
     m.reputation = clamp(round(a[res.Reputation]), 0, 100);
-    if (expected[seat] - paid > 0.5) {
+    if (m.dormant) continue;
+    const billed = st.long ? m.billsUnpaid : 0;
+    if (expected[seat] - paid > 0.5 || billed > 0) {
       m.reputation = clamp(m.reputation - CW.economy.unpaid_rep, 0, 100);
       ledger(m, 'unpaid', 'Wages and bills unpaid', 0);
-      m.unpaid = round(expected[seat] - paid);
+      m.unpaid = round(Math.max(0, expected[seat] - paid) + billed);
     } else m.unpaid = 0;
     if (m.reputation < CW.economy.rep_rest) m.reputation = Math.min(CW.economy.rep_rest, m.reputation + CW.economy.rep_recover);
     settle(C, st, m, false);
@@ -1021,6 +1106,14 @@ function settle(C, st, m, start) {
   const items = m.ledger.slice();
   m.books.push({ turn: st.turn, year: st.year, items, money: m.money, reputation: m.reputation, visitors: m.visitors, quality: m.quality, unpaid: m.unpaid || 0 });
   m.ledger = [];
+  // A long campaign keeps every turn's totals, and the items of the last few only (a rival's, none).
+  if (st.long) {
+    // Every turn's money, by kind, summed for the record.
+    const F = m.record.flows || (m.record.flows = {});
+    for (const it of items) F[it.k] = (F[it.k] || 0) + it.amount;
+    const keep = m.rival ? 0 : 12;
+    for (let i = m.books.length - 1 - keep; i >= 0 && m.books[i].items; i--) delete m.books[i].items;
+  }
 }
 
 // ------------------------------------------------------------------------------------- computer museums
@@ -1030,27 +1123,61 @@ function rivalTurn(C, st, seat) {
   const m = st.museums[seat];
   const R = C.CW.rivalRules;
   const tries = 1 + (m.money > 2000 ? 1 : 0) + (m.money > 5000 ? 1 : 0);
+  // The market and what it likes there, found once and kept as it buys (the same lists, in the same order, as finding them again).
+  let pool = null; let liked = null;
   for (let t = 0; t < tries; t++) {
     if (!(rand(st) < R.buy)) continue;
-    const pool = available(C, st);
-    const liked = pool.filter((w) => rivalLikes(C, m, w) > 0);
+    if (!pool) { pool = available(C, st); liked = pool.filter((w) => rivalLikes(C, m, w) > 0); } else { pool = pool.filter((w) => !(w.id in st.held)); liked = liked.filter((w) => !(w.id in st.held)); }
     const w = drawFrom(st, liked.length ? liked : pool);
     if (w) {
       const price = valueOf(C, st, w.id);
       if (m.money >= price * 1.2) { m.money -= price; ledger(m, 'auction', `Bought: ${w.title}`, -price); receive(C, st, seat, w.id, { how: 'bought', from: 'a dealer', price }); }
     }
   }
-  if (m.wings < C.CW.wings.length && !m.cells.includes(null) && m.money >= C.CW.wingCost(m.wings) * R.wing_margin) {
+  if (m.wings < C.CW.wings.length && !m.cells.includes(null) && m.money >= C.CW.wingCost(m.wings) * R.wing_margin && !(C.CW.wings[m.wings].from > st.year)) {
     const cost = C.CW.wingCost(m.wings);
     m.money -= cost;
     ledger(m, 'wings', `Building ${C.CW.wings[m.wings].name}`, -cost);
     addWing(C, m);
   }
+  if (st.long) { L.rivalLong(C, st, seat, helpers(C, st)); hangQuick(C, st, seat); return; }
   hangAll(C, st, seat);
 }
 
+/**
+ * A long campaign's rival hangs faster: each stored work, the most famous first, where it shares
+ * most with its neighbours (the edges it makes), the first such place on a tie. Over a century and
+ * more, seven rivals' full rehangs would be most of a turn's time.
+ */
+function hangQuick(C, st, seat) {
+  const m = st.museums[seat];
+  if (!m.store.length || !m.cells.includes(null)) return;
+  const G = planFor(C, m.wings).grid;
+  const Wt = C.W.adjacency.weights;
+  const facets = C.W.facets.filter((f) => Wt[f.id]);
+  const order = m.store.slice().sort((a, b) => C.fame.get(b).points - C.fame.get(a).points || (a < b ? -1 : 1));
+  for (const id of order) {
+    if (!m.cells.includes(null)) break;
+    const w = C.works.get(id);
+    let best = -1; let bestV = -1;
+    for (let c = 0; c < m.cells.length; c++) {
+      if (m.cells[c] !== null) continue;
+      let v = 0;
+      for (const n of G.neighbours[c]) {
+        const x = m.cells[n];
+        if (x === null) continue;
+        const o = C.works.get(x);
+        for (const f of facets) if (o.tags[f.id] === w.tags[f.id]) v += Wt[f.id];
+      }
+      if (v > bestV) { best = c; bestV = v; }
+    }
+    m.store.splice(m.store.indexOf(id), 1);
+    m.cells[best] = id;
+  }
+}
+
 /** Hangs stored works, the most famous first, each where it scores most, while there are places. */
-function hangAll(C, st, seat) {
+export function hangAll(C, st, seat) {
   const m = st.museums[seat];
   const order = m.store.slice().sort((a, b) => C.fame.get(b).points - C.fame.get(a).points || (a < b ? -1 : 1));
   for (const id of order) {
@@ -1075,7 +1202,7 @@ function hangAll(C, st, seat) {
 // ------------------------------------------------------------------------------------- events
 
 /** A card for the timeline: an event's text, filled in later from the texts file. */
-const card = (st, id, seat, vars = {}) => ({ id, turn: st.turn, year: st.year, seat, vars, fiction: st.timeline === 'random' });
+export const card = (st, id, seat, vars = {}) => ({ id, turn: st.turn, year: st.year, seat, vars, fiction: st.timeline === 'random' });
 
 function quantity(C, st, q, seat) {
   const m = seat === null || seat === undefined ? null : st.museums[seat];
@@ -1083,6 +1210,7 @@ function quantity(C, st, q, seat) {
     case 'year': return st.year;
     case 'turn': return st.turn;
     case 'turnsLeft': return C.CW.turns - 1 - st.turn;
+    case 'era': return st.long ? st.era : 0;
     case 'public': return st.world.public;
     case 'prices': return st.world.prices;
     case 'money': return m.money;
@@ -1099,11 +1227,15 @@ function quantity(C, st, q, seat) {
     case 'contested': return heldIds(m).filter((id) => m.prov[id].contested).length;
     case 'sold': return m.sold.length;
     case 'returned': return m.returned.length;
-    default: throw new CampaignError(`no quantity ${q}`);
+    default: {
+      const v = L.longQuantity(C, st, q, m, seat);
+      if (v === null || v === undefined) throw new CampaignError(`no quantity ${q}`);
+      return v;
+    }
   }
 }
 
-const heldIds = (m) => [...m.cells.filter(Boolean), ...m.store, ...m.loans.map((l) => l.work)];
+export const heldIds = (m) => [...m.cells.filter(Boolean), ...m.store, ...m.loans.map((l) => l.work), ...(m.tours ? m.tours.flatMap((t) => t.works) : [])];
 
 function condsHold(C, st, conds, ctx) {
   for (const c of conds) {
@@ -1123,7 +1255,7 @@ function condsHold(C, st, conds, ctx) {
       case 'timeline': if (st.timeline !== c.mode) return false; break;
       case 'holds': {
         const m = st.museums[ctx.seat];
-        const n = heldIds(m).filter((id) => passes(C.works.get(id), c.filter) && provOk(m, id, c.filter)).length;
+        const n = heldIds(m).filter((id) => passes(C.works.get(id), c.filter) && provOk(m, id, c.filter) && (!st.long || L.provPasses(C, st, ctx.seat, id, c.filter))).length;
         if (!cmpTest(c.cmp, n, c.value)) return false;
         break;
       }
@@ -1143,10 +1275,12 @@ const provOk = (m, id, f) => !f.prov || (f.prov === 'spoils' ? m.prov[id].how ==
 
 /** Runs the events of a turn: history first (by date), then the world's, then each museum's. */
 function runEvents(C, st) {
-  const [, last] = turnYears(C, st.turn);
+  const [, last] = turnYears(C, st.turn, st);
   // A dated event's turn is the first whose years reach its date, once the event it comes after
-  // has fired; it is considered then (for each museum) and never again.
-  const due = (e) => e.year === null || (!st.passed[e.name] && st.years[e.name] <= last && (!e.after || st.fired[e.after]));
+  // has fired (or passed before a long campaign's start); it is considered then (for each museum)
+  // and never again.
+  const before = st.before || {};
+  const due = (e) => e.year === null || (!st.passed[e.name] && st.years[e.name] <= last && (!e.after || st.fired[e.after] || before[e.after]));
   const ordered = C.events.slice().sort((a, b) => (a.year === null) - (b.year === null) || (st.years[a.name] ?? 0) - (st.years[b.name] ?? 0));
   const considered = new Set();
   const groups = new Set();
@@ -1169,6 +1303,7 @@ function runEvents(C, st) {
   }
   const museumDue = ordered.filter((e) => e.scope === 'museum' && due(e));
   st.museums.forEach((m, seat) => {
+    if (m.dormant) return;
     const gs = new Set();
     for (const e of museumDue) {
       const key = `${e.name}@${seat}`;
@@ -1196,8 +1331,11 @@ function effects(C, st, block, ctx) {
         if (x.stat === 'public' || x.stat === 'prices') { st.world[x.stat] = op(st.world[x.stat], x.op, x.value); break; }
         for (const s of museumsOf()) {
           const m = st.museums[s];
+          if (m.dormant) continue;
           const before = m[x.stat];
-          m[x.stat] = x.stat === 'reputation' ? clamp(round(op(before, x.op, x.value)), 0, 100) : Math.max(0, round(op(before, x.op, x.value)));
+          if (before === undefined) break;
+          // Money and reputation are whole numbers (reputation and condition from 0 to 100); grants, sponsors and goodwill are factors.
+          m[x.stat] = x.stat === 'reputation' || x.stat === 'condition' ? clamp(round(op(before, x.op, x.value)), 0, 100) : x.stat === 'money' ? Math.max(0, round(op(before, x.op, x.value))) : Math.max(0, op(before, x.op, x.value));
           if (x.stat === 'money') ledger(m, 'events', block.label, m.money - before);
         }
         break;
@@ -1215,7 +1353,7 @@ function effects(C, st, block, ctx) {
       case 'gift': {
         const got = [];
         for (let i = 0; i < x.n; i++) {
-          const w = drawFrom(st, available(C, st).filter((v) => passes(v, x.filter)));
+          const w = drawFrom(st, available(C, st).filter((v) => passes(v, x.filter) && (!x.filter.looted || st.looted?.[v.id])));
           if (!w) break;
           receive(C, st, ctx.seat, w.id, { how: 'gift', from: block.name });
           got.push(w.id);
@@ -1228,7 +1366,7 @@ function effects(C, st, block, ctx) {
       case 'offer': {
         const got = [];
         for (let i = 0; i < x.n; i++) {
-          const w = drawFrom(st, available(C, st).filter((v) => passes(v, x.filter)));
+          const w = drawFrom(st, available(C, st).filter((v) => passes(v, x.filter) && (!x.filter.looted || st.looted?.[v.id])));
           if (!w) break;
           st.held[w.id] = 'offer';
           got.push(w.id);
@@ -1241,7 +1379,7 @@ function effects(C, st, block, ctx) {
       case 'request': {
         const m = st.museums[ctx.seat];
         const asked = new Set(st.pending.flatMap((q) => (q.seat === ctx.seat ? q.works : [])));
-        const xs = [...m.cells.filter(Boolean), ...m.store].filter((id) => !asked.has(id) && passes(C.works.get(id), x.filter) && provOk(m, id, x.filter));
+        const xs = [...m.cells.filter(Boolean), ...m.store].filter((id) => !asked.has(id) && passes(C.works.get(id), x.filter) && provOk(m, id, x.filter) && (!st.long || (!m.prov[id]?.borrowed && L.provPasses(C, st, ctx.seat, id, x.filter))));
         const id = drawFrom(st, xs);
         if (!id) return;
         ctx.vars.work = id; ctx.vars.region = C.works.get(id).tags.place;
@@ -1256,7 +1394,7 @@ function effects(C, st, block, ctx) {
       case 'buy': {
         const m = st.museums[ctx.seat];
         const price = priceOf(C, st, ctx.works, x.k);
-        if (price > m.money) throw new CampaignError(`it costs £${price}; ${m.name} has £${m.money}`);
+        if (price > m.money) throw new CampaignError(`it costs ${C.CW.money(price)}; ${m.name} has ${C.CW.money(m.money)}`);
         m.money -= price;
         ledger(m, 'auction', block.label, -price);
         for (const id of ctx.works) { delete st.held[id]; receive(C, st, ctx.seat, id, { how: x.prov, from: ctx.event?.name, price: round(price / ctx.works.length) }); }
@@ -1267,7 +1405,11 @@ function effects(C, st, block, ctx) {
       case 'contest': for (const id of ctx.works) if (st.museums[ctx.seat].prov[id]) st.museums[ctx.seat].prov[id].contested = true; break;
       case 'raise': st.cards.push(card(st, x.id, ctx.seat ?? null, { ...ctx.vars })); break;
       case 'log': break;
-      default: throw new CampaignError(`unknown effect ${x.t}`);
+      default: {
+        const r = st.long ? L.longEffect(C, st, x, ctx, block, helpers(C, st)) : null;
+        if (r === null) throw new CampaignError(`unknown effect ${x.t}${st.long ? '' : ' (a long campaign\'s)'}`);
+        if (r === false) return;
+      }
     }
   }
 }
@@ -1308,6 +1450,7 @@ function answer(C, st, q, d) {
   const ctx = { seat: q.seat, place: C.W.placeIndex.get(st.museums[q.seat].home), works: q.works, vars: { ...q.vars, answer: d.name }, event: C.eventByName.get(q.event) };
   q.answer = d.name;
   effects(C, st, d, ctx);
+  if (st.long && q.kind === 'claim' && d.effects.some((x) => ['return', 'lendback', 'custody'].includes(x.t))) L.first(C, st, q.seat, 'restitution');
   // Works offered and not taken go back where they were.
   for (const id of q.works) if (st.held[id] === 'offer') delete st.held[id];
   st.answered = st.answered || [];
@@ -1326,29 +1469,66 @@ export function questions(C, st, seat) {
 // ------------------------------------------------------------------------------------- the end
 
 /** The final assessment: each museum's quality, visitors, reputation, breadth, money; the standing and the ranking. */
-export function assess(C, st) {
+export function assess(C, st, opts = {}) {
   const F = C.CW.final;
   const rows = st.museums.map((m, seat) => {
+    if (m.dormant) return null;
     const ids = heldIds(m);
     const cultures = new Set(ids.map((id) => C.works.get(id).tags.culture)).size;
     const kinds = new Set(ids.map((id) => C.works.get(id).tags.type)).size;
     const q = quality(C, st, seat).quality;
+    // A long campaign's standing is the era's: the visitors (and the online ones) since it began.
     const parts = {
       quality: F.quality * q,
-      visitors: F.visitors * m.visitorsTotal,
+      visitors: st.long ? F.visitors * m.eraVisitors + C.CW.record.online * m.eraOnline : F.visitors * m.visitorsTotal,
       reputation: F.reputation * m.reputation,
       breadth: F.breadth * (cultures + kinds),
       money: F.money * m.money,
     };
+    void opts;
     const standing = round(Object.values(parts).reduce((a, b) => a + b, 0));
     let rank = null;
     for (const r of C.CW.ranks) if (standing >= r.at) rank = r.name;
-    return { seat, name: m.name, rival: m.rival, quality: q, visitors: m.visitorsTotal, reputation: m.reputation, cultures, kinds, works: ids.length, money: m.money, wings: m.wings, spoils: ids.filter((id) => m.prov[id].how === 'spoils').length, sold: m.sold.length, returned: m.returned.length, parts, standing, rank };
-  });
+    return { seat, name: m.name, rival: m.rival, quality: q, visitors: st.long ? m.eraVisitors : m.visitorsTotal, reputation: m.reputation, cultures, kinds, works: ids.length, money: m.money, wings: m.wings, spoils: ids.filter((id) => m.prov[id].how === 'spoils').length, sold: m.sold.length, returned: m.returned.length, parts, standing, rank };
+  }).filter(Boolean);
   const sorted = rows.slice().sort((a, b) => b.standing - a.standing || a.seat - b.seat);
   sorted.forEach((r, i) => { r.place = i + 1; });
   return sorted;
 }
+
+// ------------------------------------------------------------------------------------- the long campaign
+
+/** What long.js needs of this module, bound to a campaign and its state. */
+function helpers(C, st) {
+  return {
+    fail, ledger, provOk, where,
+    card: (id, seat, vars) => card(st, id, seat, vars),
+    turnYears: (t) => turnYears(C, t, st),
+    assess: (o) => assess(C, st, o),
+    available: () => available(C, st),
+    draw: (xs) => drawFrom(st, xs),
+    receive: (seat, id, prov) => receive(C, st, seat, id, prov),
+    release: (seat, id) => release(st, seat, id),
+    hangAll: (seat) => hangAll(C, st, seat),
+    addWing: (m) => addWing(C, m),
+    ask: (ctx, kind, works, block) => ask(C, st, ctx, kind, works, block),
+    projectName: (id) => C.K.texts.projects?.[id]?.name || id,
+  };
+}
+
+/**
+ * The curators retire their museums: an endless campaign ends now, each museum's standing in the
+ * era it ends in recorded beside the others' (st.eraStand), and its lifetime record kept.
+ */
+export function retire(C, st) {
+  st.over = true;
+  st.retired = { turn: st.turn, year: st.year };
+  st.final = assess(C, st);
+  if (st.long) st.eraStand.push({ era: C.CW.eras[st.era].id, from: st.eraFrom, to: st.year, rows: st.final, last: true });
+}
+
+/** A long campaign's lifetime record of a museum (long.js). */
+export const recordOf = (C, st, seat) => L.recordOf(C, st, seat);
 
 // ------------------------------------------------------------------------------------- saves
 
@@ -1378,6 +1558,10 @@ export function cardText(C, st, c) {
   const vars = {
     work: w ? w.title : undefined, maker: w ? w.maker : undefined, region: regionName(x.region), place: regionName(x.place),
     museum: seat !== null && seat !== undefined ? st.museums[seat]?.name : undefined, n: x.n, price: x.price,
+    acquired: x.acquired, lost: x.lost, year: c.year,
+    era: x.era ? C.CW.eras.find((e) => e.id === x.era)?.name : undefined, from: x.from ? C.CW.eras.find((e) => e.id === x.from)?.name : undefined,
+    how: x.how ? C.K.texts.provenance?.[x.how] || x.how : undefined,
+    claim: x.claim && w && w.provenance?.claim ? w.provenance.claim.text : undefined, url: x.url || undefined,
   };
   return { title: fill(v.title, vars), text: fill(v.text, vars) };
 }

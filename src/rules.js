@@ -286,10 +286,12 @@ export function score(world, cells, opts = {}) {
 
   // Fashion: works carrying a tag the salon is talking about.
   if (world.fashion.points && opts.vogue?.length) {
+    const vt = opts.vogue.map((t) => [t, ...t.split(':')]);
     cells.forEach((w, c) => {
       if (!w) return;
-      const hits = opts.vogue.filter((t) => { const [f, v] = t.split(':'); return w.tags[f] === v; });
-      if (hits.length) {
+      let hits = null;
+      for (const [t, f, v] of vt) if (w.tags[f] === v) (hits ||= []).push(t);
+      if (hits) {
         const pts = hits.length * world.fashion.points;
         out.fashionScores.push({ cell: c, tags: hits, points: pts });
         out.fashion += pts;

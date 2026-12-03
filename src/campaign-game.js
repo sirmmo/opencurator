@@ -35,6 +35,30 @@ export const CAMPAIGN_DEFAULTS = {
   taste: { decay: 0.08, diffuse: 0.15, origin: 2, jitter: 1, exhibit: 0.02, steps: 1 },
   final: { quality: 1, visitors: 0.01, reputation: 2, breadth: 3, money: 0.02 },
   fair: { hand: 4, picks: 3, markup: 1.6, discount: 0.15, taste: 0.5, rivals: 1, rival_margin: 2, rival_reserve: 400 },
+  // The long campaign's (a campaign with [[campaign.era]] tables, or `endless`): see long.js.
+  care: { cost: 1, store: 0.3, climate: 0.5, capacity: 400, crowd: 1, wear: 4, recover: 4, unpaid: 8, floor: 40 },
+  climate: { cost: 500, upkeep: 15, from: 1950 },
+  digital: { cost: 3, online: 40, open_online: 3, open_rep: 6, rep_turn: 1, rep_cap: 85, from: 1995, open_from: 2012 },
+  tour: { works: 6, turns: 2, fee: 0.15, renown: 1, rep: 2, min_reputation: 40 },
+  shop: { cost: 800, rate: 0.01, upkeep: 20 },
+  timed: { cap: 1, rep: 1 },
+  claims: { visitors: 0.03, max_visitors: 0.3, loot_discount: 0.5, resale: 12, store_cap: 24, adopt: 0.08, colonial_until: 1960, unesco: [] },
+  war: { evacuated_visitors: 0.25 },
+  record: { decade: 10, online: 0.002 },
+};
+
+/** An era's rules (`[[campaign.era]]`), each with its default: what holds from its year on. */
+export const ERA_DEFAULTS = {
+  tourism: 1, ticket: 1, prices: 1, care: 0, insurance: 0, grant: 0, sponsor: 0, deaccession: 0, store: 0,
+  spoils: true, expedition_cost: 1, expedition_finds: 1, expedition_risk: 1, expedition_speed: 0,
+  unesco: false, climate: false, digital: false, open: false, shop: false, timed: false, tour: false,
+  partnership: false, loan_slots: 0, rival_stipend: 1, permit: '', spoils_label: '',
+};
+
+/** A start's setup (`[[campaign.begin]]`: the years a long campaign may begin in), each with its default. */
+export const START_DEFAULTS = {
+  money: null, reputation: null, founding: null, wings: 1, since: null, hang: false, climate: false, digital: false, grant: 1,
+  rival_wings: 1, rival_money: null, history: { bought: 1 },
 };
 
 /** The units the engine puts in the campaign's GlassBox state, each turn, for rules to apply to. */
@@ -72,10 +96,24 @@ export function buildCampaign(doc, world, bad) {
   CW.name = K.name || 'The campaign';
   CW.start = K.start; CW.end = K.end; CW.years = K.years;
   if (!Number.isInteger(K.years) || K.years < 1) bad('campaign.years', 'must be a whole number >= 1');
-  if (!(K.end > K.start)) bad('campaign.end', 'must be after campaign.start');
-  CW.turns = Math.ceil((K.end - K.start) / K.years);
+  // An endless campaign has no last turn: it goes on past `present` (where history ends and the
+  // events without a date carry on) until its curators retire their museums.
+  CW.endless = K.endless === true;
+  CW.present = K.present ?? null;
+  if (CW.endless) {
+    if (!Number.isInteger(CW.present) || CW.present <= K.start) bad('campaign.present', 'an endless campaign needs the year of the present, after its start');
+    CW.end = null;
+    CW.turns = Infinity;
+  } else {
+    if (!(K.end > K.start)) bad('campaign.end', 'must be after campaign.start');
+    CW.turns = Math.ceil((K.end - K.start) / K.years);
+  }
+  // Money's words: a prefix and a suffix (£120, or 120 gns).
+  const cur = list(K.currency ?? ['£', '']);
+  CW.currency = { prefix: String(cur[0] ?? ''), suffix: String(cur[1] ?? '') };
+  CW.money = (x) => `${CW.currency.prefix}${Math.round(x).toLocaleString('en')}${CW.currency.suffix}`;
   CW.scripts = list(K.scripts);
-  CW.texts = K.texts || null;
+  CW.texts = K.texts ? list(K.texts) : null;
   CW.timelines = list(K.timelines || ['history', 'random']);
   for (const t of CW.timelines) if (!['history', 'random'].includes(t)) bad('campaign.timelines', `${JSON.stringify(t)}: each must be history or random`);
   CW.founding = { n: K.founding, where: K.founding_where || null };
@@ -93,7 +131,7 @@ export function buildCampaign(doc, world, bad) {
       if (letters.has(t)) bad(`${p}.rooms`, `room ${JSON.stringify(t)} is in another wing already: every room needs its own letter`);
       letters.add(t);
     }
-    CW.wings.push({ name: w.name || `Wing ${i + 2}`, text: w.text || '', rooms: list(w.rooms), spots: list(w.spot), roomDefs: defs, letters: own, cost: w.cost ?? null });
+    CW.wings.push({ name: w.name || `Wing ${i + 2}`, text: w.text || '', rooms: list(w.rooms), spots: list(w.spot), roomDefs: defs, letters: own, cost: w.cost ?? null, from: w.from ?? null });
   }
   // The price of the k-th wing built (k = 1 for the first after the museum's own floor): its own
   // `cost`, or [campaign.wings] cost × growth^(k-1).
@@ -127,8 +165,28 @@ export function buildCampaign(doc, world, bad) {
       if (!fc || !fc.index.has(v)) bad(`${p}.likes`, `${JSON.stringify(t)} is not facet:value`);
       return `${f}:${v}`;
     });
-    return { id: r.id, name: r.name || r.id, short: r.short || r.name || r.id, home: r.home, money: r.money ?? K.money, reputation: r.reputation ?? K.reputation, likes, bid: r.bid ?? rivalNums.bid, text: r.text || '' };
+    return { id: r.id, name: r.name || r.id, short: r.short || r.name || r.id, home: r.home, money: r.money ?? K.money, reputation: r.reputation ?? K.reputation, likes, bid: r.bid ?? rivalNums.bid, text: r.text || '', from: r.from ?? null };
   });
+  // The long campaign: its eras (each with its rules, from its year on) and the years it may start in.
+  CW.eras = list(c.era).map((e, i) => {
+    const p = `campaign.era.${i}`;
+    if (!e.id || !ID.test(e.id)) bad(`${p}.id`, 'needs an id');
+    if (!Number.isInteger(e.from)) bad(`${p}.from`, 'needs the year it begins');
+    const out = { id: e.id, name: e.name || e.id, short: e.short || e.name || e.id, text: e.text || '', from: e.from, style: e.style || e.id };
+    for (const [k, d] of Object.entries(ERA_DEFAULTS)) out[k] = e[k] ?? d;
+    for (const k of Object.keys(e)) if (!(k in out) && !['id', 'name', 'short', 'text', 'from', 'style'].includes(k)) bad(`${p}.${k}`, `is not an era's rule (${Object.keys(ERA_DEFAULTS).join(', ')})`);
+    return out;
+  }).sort((a, b) => a.from - b.from);
+  if (CW.eras.length && CW.eras[0].from > K.start) bad('campaign.era', `the first era must begin by ${K.start}`);
+  CW.starts = list(c.begin).map((x, i) => {
+    const p = `campaign.begin.${i}`;
+    if (!Number.isInteger(x.year) || x.year < K.start) bad(`${p}.year`, `needs a year, from ${K.start}`);
+    const out = { id: String(x.id ?? x.year), year: x.year, name: x.name || String(x.year), text: x.text || '' };
+    for (const [k, d] of Object.entries(START_DEFAULTS)) out[k] = x[k] ?? d;
+    out.money ??= K.money; out.reputation ??= K.reputation; out.founding ??= K.founding; out.since ??= K.start;
+    return out;
+  });
+  CW.long = CW.endless || CW.eras.length > 0;
   CW.rivalRules = rivalNums;
   CW.ranks = list(c.ranks || K.ranks).map(([at, name]) => ({ at, name })).sort((a, b) => a.at - b.at);
   CW.maps = list(c.map);
@@ -172,13 +230,18 @@ export async function loadCampaign(doc, world, params, read, errors) {
       else throw e;
     }
   }
+  // The texts: one file, or several merged (each table key by key, the later winning).
   let texts = {};
-  if (CW.texts) {
-    try { texts = JSON.parse(await read(CW.texts)); } catch (e) { errors.push(`${CW.texts}: ${e.message}`); }
+  for (const file of CW.texts || []) {
+    try {
+      const t = JSON.parse(await read(file));
+      for (const [k, v] of Object.entries(t)) texts[k] = v && typeof v === 'object' && !Array.isArray(v) && texts[k] ? { ...texts[k], ...v } : v;
+    } catch (e) { errors.push(`${file}: ${e.message}`); }
   }
   if (errors.length) return null;
   errors.push(...checkBlocks(blocks, texts.events || null));
-  for (const e of blocks.events) if (e.year !== null && (e.year < CW.start || e.year >= CW.end)) errors.push(`${e.file}:${e.no}: event ${e.name}: year ${e.year} is outside the campaign (${CW.start}-${CW.end})`);
+  const last = CW.endless ? CW.present : CW.end;
+  for (const e of blocks.events) if (e.year !== null && (e.year < CW.start || e.year >= last)) errors.push(`${e.file}:${e.no}: event ${e.name}: year ${e.year} is outside the campaign (${CW.start}-${last})`);
   if (errors.length) return null;
   return { world: CW, gb, events: blocks.events, decisions: blocks.decisions, texts, warnings };
 }

@@ -43,11 +43,44 @@ export const DEFAULTS = {
   fashion: { top: 3, points: 1 },
 };
 
-/** The game folder's game.toml and its includes, merged. */
-async function readDoc(read, params) {
+/**
+ * A variant's tables over its base's (`extends`): a table merges key by key, the variant's
+ * winning; an array of tables merges item by item where both have the same `id`, and the
+ * variant's other items are appended; anything else is the variant's.
+ */
+export function mergeDoc(base, over) {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(over)) {
+    const b = out[k];
+    if (isObj(v) && isObj(b)) out[k] = { ...b, ...v };
+    else if (Array.isArray(v) && Array.isArray(b) && v.every(isObj) && b.every(isObj)) {
+      const items = b.map((x) => ({ ...x }));
+      for (const x of v) {
+        const at = x.id === undefined ? -1 : items.findIndex((y) => y.id === x.id);
+        if (at >= 0) items[at] = { ...items[at], ...x }; else items.push(x);
+      }
+      out[k] = items;
+    } else out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * The game folder's game.toml (or another entry file: a variant of the game) and its includes,
+ * merged. An entry that says `extends = "game.toml"` starts from that file's own tables (not its
+ * includes: the variant lists its own), merged with its own by mergeDoc.
+ */
+async function readDoc(read, params, entry = 'game.toml') {
   const errors = [];
   const parse = async (file) => parseToml(substitute(params, file, await read(file)), file).value;
-  const doc = await parse('game.toml');
+  let doc = await parse(entry);
+  if (doc.extends) {
+    const base = await parse(String(doc.extends));
+    delete base.include;
+    const own = { ...doc };
+    delete own.extends;
+    doc = mergeDoc(base, own);
+  }
   for (const inc of list(doc.include)) {
     if (!inc) continue;
     const part = await parse(inc);
@@ -79,7 +112,7 @@ export async function loadGame(read, opts = {}) {
   }
   try { params = applyParams(params, opts.params || {}); } catch (e) { throw new GameError([e.message]); }
   let doc; let errors;
-  try { ({ doc, errors } = await readDoc(read, params)); } catch (e) { if (e instanceof TomlError) throw new GameError([e.message]); throw e; }
+  try { ({ doc, errors } = await readDoc(read, params, opts.entry || 'game.toml')); } catch (e) { if (e instanceof TomlError) throw new GameError([e.message]); throw e; }
   const bad = (path, m) => errors.push(`game.toml: ${path}: ${m}`);
 
   let worksDoc = opts.works || null;

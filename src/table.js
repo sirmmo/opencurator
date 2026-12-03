@@ -52,6 +52,8 @@ import { fingerprint as fp } from './engine.js';
 /** The ops each kind of table takes from a room (besides claim, release and step). */
 export const QUICK_OPS = ['sign', 'hang', 'swap', 'wake'];
 export const CAMPAIGN_OPS = ['sign', 'hang', 'rehang', 'store', 'build', 'bid', 'expedition', 'commission', 'lend', 'sell', 'give', 'answer'];
+/** The long campaign's, besides the campaign's: a project funded, and the host retiring the museums. */
+export const LONG_OPS = [...CAMPAIGN_OPS, 'fund', 'retire'];
 
 /** What the table does for a person who has not picked when the day ends. */
 export const MISSING_PICK = 'greedy';
@@ -248,6 +250,8 @@ export function campaignCommand(st, seat, c) {
     case 'sell': return { seat, type: 'sell', work };
     case 'give': return { seat, type: 'return', work };
     case 'answer': return { seat, type: 'decide', id: c.event, choice: String(c.option ?? '') };
+    case 'fund': return { seat, type: 'project', id: String(c.project ?? '') };
+    case 'retire': return { seat, type: 'retire' };
     default: throw new Error(`unknown command ${c.op}`);
   }
 }
@@ -268,6 +272,8 @@ export function roomCommand(st, seat, cmd) {
     case 'return': return { op: 'give', work: cmd.work };
     case 'decide': return { op: 'answer', event: cmd.id, option: cmd.choice };
     case 'fair': return { op: 'hang', work: cmd.work || '', at: cmd.cell ?? STORE_AT, turn: fairPickNo(st) };
+    case 'project': return { op: 'fund', project: cmd.id };
+    case 'retire': return { op: 'retire' };
     default: return null;
   }
 }
@@ -296,14 +302,14 @@ function fairChoice(c, st, seat, x) {
  * plays for a person who left: careful, collector, spoiler, seller, idle), strategies (one per
  * seat, instead), names.
  */
-export function createCampaignTable(engine, { seed, players, humans = players.map((_, i) => i), timeline = 'history', rivals = undefined, fair = false, computer = 'careful', strategies = null, names = null }) {
+export function createCampaignTable(engine, { seed, players, humans = players.map((_, i) => i), timeline = 'history', rivals = undefined, fair = false, computer = 'careful', strategies = null, names = null, start = undefined, host = 0 }) {
   const c = engine.campaign;
   if (!c) throw new Error('this game has no campaign');
   if (!players || !players.length) throw new Error('a campaign needs a museum');
-  const st = c.newCampaign({ seed, players, timeline, rivals, ...(fair ? { fair: true } : {}) });
+  const st = c.newCampaign({ seed, players, timeline, rivals, ...(fair ? { fair: true } : {}), ...(start !== undefined ? { start } : {}) });
   const n = players.length;
   const t = {
-    kind: 'campaign', engine, campaign: c, st, size: n, fair: !!fair,
+    kind: 'campaign', engine, campaign: c, st, size: n, fair: !!fair, host,
     ...seats(n, humans, computer, strategies, names),
     /** Each seat's pick at the fair this day, until the step: { work, cell } (work null: a pass), or null. */
     fairChosen: new Array(n).fill(null),
@@ -318,6 +324,7 @@ export function createCampaignTable(engine, { seed, players, humans = players.ma
     hasChosen: (seat) => !!t.fairChosen[seat],
     command: (x) => run(t, x, (seat, y) => {
       if (y.op === 'hang' && y.turn !== undefined) t.fairChosen[seat] = fairChoice(c, st, seat, y);
+      else if (y.op === 'retire' && seat !== t.host) throw new Error('only the host retires the museums');
       else c.apply(st, campaignCommand(st, seat, y));
     }),
     /**
@@ -371,7 +378,7 @@ export function createCampaignTable(engine, { seed, players, humans = players.ma
     /** The state's fingerprint, with the table's own (who plays, the names; at the fair, the picks chosen). */
     fingerprint: () => fp({ st, humans: [...t.humans].sort((a, b) => a - b), names: t.names, ...(fair ? { fair: t.fairChosen } : {}) }),
     streamOf: (seat) => t.log.filter((x) => x.faction === seat),
-    save: () => ({ kind: 'campaign', setup: { seed, players, humans: [...humans], timeline, rivals, computer, strategies, names, ...(fair ? { fair: true } : {}) }, log: t.log.slice() }),
+    save: () => ({ kind: 'campaign', setup: { seed, players, humans: [...humans], timeline, rivals, computer, strategies, names, ...(fair ? { fair: true } : {}), ...(start !== undefined ? { start } : {}), ...(host ? { host } : {}) }, log: t.log.slice() }),
   };
   return t;
 }
