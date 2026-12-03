@@ -159,7 +159,8 @@ test('CSV: the published record\'s columns, quoting, a byte-order mark, CRLF', (
   assert.equal(lines.at(-1), '');
   const head = lines[0].split(',');
   assert.deepEqual(head.slice(0, 9), ['cabinet', 'cabinet_city', 'seed', 'score', 'date_exported', 'number', 'status', 'room', 'place']);
-  const fields = RECORD_FIELDS.flatMap((f) => (f === 'tags' ? ['tag_type', 'tag_culture'] : [f]));
+  const fields = RECORD_FIELDS.flatMap((f) => (f === 'tags' ? ['tag_type', 'tag_culture']
+    : f === 'provenance' ? ['provenance_text', 'provenance_from', 'provenance_flags', 'provenance_claim', 'provenance_claim_url'] : [f]));
   assert.deepEqual(head.slice(9), [...fields, 'citation'], 'the tags without the derived continent');
   assert.equal(csvCell('a,b'), '"a,b"');
   assert.equal(csvCell('say "hi"'), '"say ""hi"""');

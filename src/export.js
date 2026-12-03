@@ -11,7 +11,8 @@
 /** The fields of a work's record, in the published export's order (tags become tag_type, tag_culture...). */
 export const RECORD_FIELDS = ['id', 'title', 'maker', 'date', 'year', 'year_start', 'year_end', 'tags', 'medium', 'museum',
   'museum_url', 'accession', 'credit', 'source', 'source_url', 'qid', 'maker_qid', 'maker_ulan', 'maker_viaf', 'image',
-  'image_url', 'image_page', 'image_licence', 'image_credit', 'source_place', 'source_culture', 'source_medium', 'source_type'];
+  'image_url', 'image_page', 'image_licence', 'image_credit', 'source_place', 'source_culture', 'source_medium', 'source_type',
+  'set', 'rights', 'rights_reason', 'provenance'];
 
 /** The columns about the museum and the place, before each work's record. */
 export const CONTEXT_COLUMNS = ['cabinet', 'cabinet_city', 'seed', 'score', 'date_exported', 'number', 'status', 'room', 'place'];
@@ -31,7 +32,15 @@ export function recordRow(w, sources, tags = Object.keys(w.tags || {})) {
   const row = {};
   for (const f of RECORD_FIELDS) {
     if (f === 'tags') for (const k of tags) row[`tag_${k}`] = w.tags?.[k] ?? '';
-    else row[f] = w[f] ?? '';
+    else if (f === 'provenance') {
+      // As the published export: provenance_text, _from, _flags ("; "), _claim and _claim_url.
+      const p = w.provenance || {};
+      row.provenance_text = p.text || '';
+      row.provenance_from = p.from || '';
+      row.provenance_flags = (p.flags || []).join('; ');
+      row.provenance_claim = p.claim ? `${p.claim.status}: ${p.claim.text}` : '';
+      row.provenance_claim_url = p.claim?.url || '';
+    } else row[f] = w[f] ?? '';
   }
   row.citation = citation(w, sources);
   return row;
