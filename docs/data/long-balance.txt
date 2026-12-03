@@ -1,0 +1,24 @@
+Reading the table: the place in each era is the museum's mean rank among the museums alive then
+(up to eight with every rival founded); money is the mean at the start of each era (gns); lowest is
+the lowest money reached, unpaid the turns with bills unpaid; claims are the claims received and how
+the strategy answered them; spent is what a game spent on conservation, the storeroom's keepers,
+insurance and GlassBox's upkeep (wages of wardens and keepers, the wings' fabric, expeditions).
+
+- Nothing runs away: the careful curator's money peaks in the age of repatriation (about 175,000 gns
+  from 1750) and holds there after the present; the rivals keep pace (stipends, grants).
+- No unavoidable bankruptcy: every strategy, from every start, pays its bills almost every turn
+  (unpaid on 0 to 7 turns of 30 to 122); the idle curator, who builds and buys nothing, never runs short.
+- Claims arrive: 10 to 25 a game for a museum that answers them, 30 to 46 for one that keeps
+  everything (the spoiler; a contested work is asked about again, and its museum ends with almost no
+  reputation). Most come from the game's own acquisitions: spoils and colonial-era works in the
+  founding collections of later starts, and those taken by the strategies.
+- Conservation bites: about a fifth of what a big museum spends after 1945 (40,000 to 140,000 gns a
+  game against 160,000 to 570,000 of upkeep); climate control halves it. A collector that lets the
+  crowds come ends with its building worn out (condition 2 to 50), its visitors halved.
+- The storeroom: the strategies sell down to ten or twenty stored works, and pay 2,000 to 12,000
+  gns a game for it; a storeroom of forty works today costs about 2,100 gns a turn (keepers,
+  care, GlassBox's storeroom), a tenth of a good museum's income, and deaccessioning costs
+  reputation (6 a sale today, besides the century's 2): the seller ends with almost none.
+- Who wins: the careful curator leads most ages from every start (1st to 2nd, weaker today, when
+  the rivals' grants and stipends are largest); the collector keeps up by sharing custody; the
+  spoiler and the seller fall behind; the idle curator is last.

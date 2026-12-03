@@ -1,0 +1,15 @@
+Wunderkammer's long campaign, 3,482 works, seven rivals, from 1750 to 2026 (92 turns), the careful curator:
+
+                                     Node 22      desktop browser   the same, CPU 4x slower (a phone)
+  a turn's resolve, in 2026          ~30 ms       35 ms             121 ms
+  replaying the 92 turns from the    1.7 s        1.6 s             6.1 s
+    save (a reload without the
+    snapshot; an online rebuild
+    from the room's log)
+  the snapshot (604 KB) parsed       -            6 ms              23 ms
+  the careful curator's own turn     40-90 ms     -                 -
+    (a seat the computer plays)
+
+Before the speed-ups the same game took 105 ms a turn to resolve and 12.6 s to replay in Node.
+A reload of a long campaign played alone loads its snapshot (the state saved beside the log, when
+it is of the same rules); a table's save, and an online room, replay their log.

@@ -37,4 +37,8 @@ Games on the [Lilienstern room server](https://github.com/sirmmo/lilienstern/tre
 - **Unchanged alone**: the quick game's and the solo campaign's seeds play exactly as before (Wunderkammer's tests hold fingerprints recorded before phase 3).
 - **Together, and the fair** (after phase 3): the campaign on one device, two to four curators behind a curtain on the same table as online; and the dealers' fair, the quick game's draft inside the campaign (`fair`), measured so that it does not drown the auction, the expeditions or the wings. A campaign without the fair plays exactly as before.
 
+## Phase 4: the long campaign, past 1850 (done)
+
+The campaign with no last turn, on a dataset that runs to the present: see [The long campaign](long.html). Eras each with their rules and numbers, starts in later years with a fitting collection and history, provenance words on every work and claims that come back from a museum's own acquisitions (answered by returning, lending back, sharing custody or keeping), the UNESCO rule, war (evacuation, bombs, works seized, looted and recovered), conservation by material and age, climate control, insurance, crowds and condition, grants and sponsors, the shop, timed tickets, digitisation and open access, touring exhibitions, deaccessioning, rivals founded as the years come, the history after the present by chance, and a lifetime record. Game variants (`extends`) hold its larger vocabulary beside the quick game's. The room server's ops `fund` and `retire`. Everything before it plays as it did.
+
 Still to come: hands hidden for real (the server dealing, or commitments: today a hand is private in the page, not from a determined player); rivals and loans between the curators' museums; spectators.

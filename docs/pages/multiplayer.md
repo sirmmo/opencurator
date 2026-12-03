@@ -51,7 +51,7 @@ Picks the table makes itself draw from a generator seeded by the game's seed, th
 
 ### The campaign: one turn is one day
 
-Several curators' museums share the century with the computer's rivals (`createCampaignTable`, with `rivals` from 0 to the game's). Each museum's commands apply to the state as they come, and every museum's turn happens at once:
+Several curators' museums share the century with the computer's rivals (`createCampaignTable`, with `rivals` from 0 to the game's; in a long campaign, `start` too, and `host`, the seat that may retire the museums). Each museum's commands apply to the state as they come, and every museum's turn happens at once:
 
 | Op | Fields | The campaign's command |
 |---|---|---|
@@ -64,6 +64,8 @@ Several curators' museums share the century with the computer's rivals (`createC
 | `commission` | | commission a work |
 | `lend`, `sell`, `give` | `work` | lend, sell, or give back (return) a work |
 | `answer` | `event`, `option` | answer a question (`event` is the question's id) |
+| `fund` | `project` | ([the long campaign](long.html)) fund a project of the age: `climate`, `digitise`, `open`, `shop`, `timed`, `tour` |
+| `retire` | | (the long campaign) the host retires the museums: the campaign ends for everyone, its record final; from another seat it is refused |
 
 With the **dealers' fair** (`createCampaignTable(engine, { ..., fair: true })`), each turn begins with the fair, one pick a day, as the quick game's draft:
 

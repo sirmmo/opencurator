@@ -1,6 +1,6 @@
 # The campaign
 
-The long game: a museum's life over decades, a few years a turn, on the same rules of hanging as the quick game and the same works. Wunderkammer's runs from 1750 to 1850 in turns of three years: thirty-four turns. It is a separate mode of the same engine, configured by `[campaign]` tables in the game folder, with its own GlassBox rules and its own scripts; nothing in it changes the quick game, whose seeds play exactly as before.
+The campaign: a museum's life over decades, a few years a turn, on the same rules of hanging as the quick game and the same works. Wunderkammer's runs from 1750 to 1850 in turns of three years: thirty-four turns. It is a separate mode of the same engine, configured by `[campaign]` tables in the game folder, with its own GlassBox rules and its own scripts; nothing in it changes the quick game, whose seeds play exactly as before. A campaign with eras and no last turn is [the long campaign](long.html): everything on this page holds in it too.
 
 ## A turn
 
@@ -149,7 +149,9 @@ Conditions: `<quantity> <cmp> n` (`<cmp>` is `atLeast`, `atMost`, `greater`, `le
 
 <!-- campaign-quantities -->
 
-Effects: `money|reputation add|set|mul n` (the museum's; at world scope every museum's), `public|prices add|set|mul n`, `map M add|set|mul n [at region] [radius r]`, `risk <region> add n`, `close <region> <turns>`, `open <region>`, `lot <filter>`, `gift <n> <filter>`, `offer <kind> <n> <filter>` (a question `for <kind>` with the works), `request <filter>` (a question `for request` about a work the museum holds), and in decisions `accept [provenance]`, `buy <share> [provenance]`, `return`, `contest`; `raise <card>`. A filter is words `facet=value|value`, `spoils`, `contested` or `any`. An effect that finds nothing to act on (no work to give, offer or ask for) stops the event there.
+In a long campaign, also: `era`, `grant`, `sponsor`, `goodwill`, `condition`, `digitised`, `open`, `climate`, `shop`, `evacuated`, `crowd`, `looted`, `colonial`, `gaps`, `claimed`, `seized` (below), and filters may name `prov=` words, `flag=` (the data's provenance flags), `claimed` and `looted` (see [The long campaign](long.html)).
+
+Effects: `money|reputation add|set|mul n` (the museum's; at world scope every museum's), `public|prices add|set|mul n`, `map M add|set|mul n [at region] [radius r]`, `risk <region> add n`, `close <region> <turns>`, `open <region>`, `lot <filter>`, `gift <n> <filter>`, `offer <kind> <n> <filter>` (a question `for <kind>` with the works), `request <filter>` (a question `for request` about a work the museum holds), and in decisions `accept [provenance]`, `buy <share> [provenance]`, `return`, `contest`; `raise <card>`; in a long campaign `grant|sponsor|goodwill|condition add|set|mul n`, `ask <kind> <filter>`, `question <kind>`, `loot`, `seize`, `recover`, `bomb`, `evacuate`, `exhibit <boost> <turns>`, `borrow <n> <turns> <filter>`, `project <id>`, and in decisions `lendback <turns>`, `custody` ([The long campaign](long.html)). A filter is words `facet=value|value`, `spoils`, `contested` or `any`. An effect that finds nothing to act on (no work to give, offer or ask for) stops the event there.
 
 **Two timelines.** With `history`, dated events fire at their years. With `random`, the same events' years are dealt among them from the seed, chains (`after`) kept in order, and their cards are told as fiction (each text's `fiction` twin): the same kinds of events in an order nobody can foresee.
 

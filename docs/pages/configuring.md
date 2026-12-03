@@ -14,6 +14,10 @@ game/
 
 `node tools/check.mjs <folder>` loads it and says what it holds, or what is wrong, naming the file and the key. The example in [`examples/aquarium`](examples/aquarium/game.toml) is a whole game in under two hundred lines.
 
+## Variants of a game
+
+A folder may hold more than one game: `game.toml`, and variants that extend it (`extends = "game.toml"`), loaded with `loadGame(read, { entry: 'long.toml' })`. A variant takes its base's tables (not its includes), merging its own: a table key by key, an array of tables item by item by `id` (others appended). Wunderkammer's long campaign is such a variant: its works, two more regions, a continent more, a few goal cards, and its own campaign. See [The long campaign](long.html#a-game-s-variant-extends).
+
 ## Parameters
 
 `params.toml` holds the game's numbers, flat:

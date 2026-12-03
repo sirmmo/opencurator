@@ -8,10 +8,14 @@
 //        [--strategies careful,collector,spoiler,seller,idle,nowings] [--timeline history|random] [--fair]
 // plays solo campaigns of each strategy against the game's computer museums (src/simulate-campaign.js);
 // --fair holds the dealers' fair every turn.
+//
+// The long campaign: node tools/simulate.mjs <game folder> --long [--entry long.toml] [--games 3]
+//        [--strategies careful,collector,spoiler,seller,idle] [--starts 1750,1945] [--until 2116]
+// plays solo long campaigns from each start until the year, then retires (simulateLong).
 import { writeFileSync } from 'node:fs';
 import { engineFromDir } from '../src/node.js';
 import { simulate, report, STRATEGIES } from '../src/simulate.js';
-import { simulateCampaign, reportCampaign, CAMPAIGN_STRATEGIES } from '../src/simulate-campaign.js';
+import { simulateCampaign, reportCampaign, simulateLong, reportLong, CAMPAIGN_STRATEGIES } from '../src/simulate-campaign.js';
 
 const args = process.argv.slice(2);
 const dir = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
@@ -19,6 +23,18 @@ if (!dir) { console.error('usage: node tools/simulate.mjs <game folder> [--games
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
 const params = {};
 args.forEach((a, i) => { if (a === '--set') { const [k, ...v] = args[i + 1].split('='); params[k] = v.join('='); } });
+if (args.includes('--long')) {
+  const t0 = Date.now();
+  const engine = await engineFromDir(dir, { params, entry: opt('entry', 'game.toml') });
+  if (!engine.campaign || !engine.campaign.long) { console.error(`${opt('entry', 'game.toml')} has no long campaign (try --entry long.toml)`); process.exit(2); }
+  const c = engine.campaign;
+  const res = simulateLong(c, { games: Number(opt('games', 3)), strategies: opt('strategies', 'careful,collector,spoiler,seller,idle').split(','), starts: opt('starts', c.starts.map((x) => x.id).join(',')).split(','), until: Number(opt('until', (c.world.present || 2026) + 90)), seed: opt('seed', 'long') });
+  console.log(reportLong(res));
+  console.log(`\n(${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  const json = opt('json', null);
+  if (json) writeFileSync(json, JSON.stringify(res, null, 1));
+  process.exit(0);
+}
 if (args.includes('--campaign')) {
   const t0 = Date.now();
   const engine = await engineFromDir(dir, { params });
