@@ -25,10 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # The engine, the example game, GlassBox's port, the dataset builder's mapping.
+      # The engine, the example game, GlassBox's port, the dataset builder's mapping and provenance.
       - run: npm test
       - run: node tools/check.mjs examples/aquarium
-      - run: node --test tools/dataset/mapping.test.mjs
+      - run: node --test tools/dataset/mapping.test.mjs tools/dataset/provenance.test.mjs
       # GlassBox's port against the published crate: run the crate on the scenarios again.
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo run --release --quiet -- ../../tests/glassbox/*.scn > /tmp/expected.json && diff ../../tests/glassbox/expected.json /tmp/expected.json

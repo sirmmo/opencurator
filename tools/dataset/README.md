@@ -1,8 +1,12 @@
 # OpenCurator dataset builder
 
-Builds the artworks dataset used by OpenCurator games (first of them Wunderkammer): about 2,000
-works made by 1750 (extensible to 3,000 or more), each with exactly one tag per facet of [`vocabulary.json`](vocabulary.json)
-(type, culture, era, place, subject, material), a small public-domain WebP image, and full credits.
+Builds the artworks dataset used by OpenCurator games (first of them Wunderkammer), in two sets:
+the **classic set**, about 2,000 works made by 1750 (extensible to 3,000 or more), and the
+**modern set**, works begun after 1750 for a long campaign to the present (about 1,100 with
+public-domain images, made by about 1925, and about 400 later works in copyright as data-only
+records, with no image at all). Each work has exactly one tag per facet of
+[`vocabulary.json`](vocabulary.json) (type, culture, era, place, subject, material; the modern set
+adds values under `long`), full credits and references, and a provenance (`provenance.mjs`).
 Metadata comes only from CC0 sources, images only from public-domain or CC0 files.
 
 The full description (sources, licences, mapping tables, balance targets, final counts) is in
@@ -16,7 +20,7 @@ The builder needs Node 22 and `sharp` (pinned in `package.json`):
 npm install
 node build.mjs --out ../../../wunderkammer/data --cache /path/to/dataset-cache --target 2000
 node check.mjs ../../../wunderkammer/data/artworks.json   # validate the output
-node --test mapping.test.mjs                              # mapping unit tests
+node --test mapping.test.mjs provenance.test.mjs         # mapping and provenance unit tests
 ```
 
 On a host whose Node is older, run the same commands in Docker:
@@ -34,8 +38,10 @@ Options:
 | `--out DIR` | `../../../wunderkammer/data` | where `artworks.json`, `img/`, `CREDITS.md` and `stats.json` go |
 | `--cache DIR` | `$DATASET_CACHE`, else a folder in the system temp directory | every downloaded response and image; never put it in a repository |
 | `--stage S` | `all` | `fetch`, `map`, `select` or `write` (see below) |
+| `--set S` | `classic` | `classic` (works made by 1750, `artworks.json`) or `long` (the modern set, written with the classic one to `artworks-long.json`) |
 | `--sources LIST` | `met,aic,wikidata,rijksmuseum` | sources for the fetch stage |
-| `--target N` | `3000` | number of works to select (works of the previous build are kept and counted) |
+| `--target N` | `3000` (`1100` with `--set long`) | number of works to select (works of the previous build are kept and counted); with `--set long`, the works with images |
+| `--data-target N` | `400` | with `--set long`, the number of data-only works (in copyright, no image) |
 | `--new-images M` | `all` | which works may need a new image: `all`, `fast` (not the Met, whose API is slow) or `none` (only works whose WebP exists) |
 | `--fresh` | off | ignore the previous `artworks.json` and select from scratch |
 | `--built DATE` | today (or `SOURCE_DATE_EPOCH`) | the `built` date written into the outputs |
@@ -69,9 +75,22 @@ New Met works need one API request each at about one a second (a thousand take s
 image is already made. A run that hits network trouble stops with a message; rerun the same command
 and it resumes from the cache.
 
+## The modern set
+
+```sh
+node build.mjs --set long --out ../../../wunderkammer/data --cache /path/to/dataset-cache
+```
+
+It needs the classic set in `--out` (it keeps `artworks.json`'s works as they are, adding only their
+`provenance`), fetches with its own recipes (`RECIPES_LONG` in each source; candidates in the cache
+as `candidates/<source>-long.json`), maps with the long vocabulary, selects works with images and
+data-only works separately, and writes both sets. A data-only work's image is never requested.
+Wikimedia's API limits anonymous clients, so requests to Wikidata are spaced three seconds apart and
+a 429's `Retry-After` is obeyed: the first long fetch takes about an hour, a rerun a minute.
+
 ## Outputs
 
-`artworks.json` (the game's data), `img/<id>.webp`, `raw/<id>.json` (each work's source record),
+`artworks.json` (the classic set), `artworks-long.json` (both sets, the long vocabulary), `img/<id>.webp`, `raw/<id>.json` (each work's source record),
 `export/wunderkammer-artworks.csv` and `.json` (CC0 open-data export, one row per work, tags
 flattened, with a citation line), `CREDITS.md` and `stats.json`. Every field is described in
 [`docs/pages/data.md`](../../docs/pages/data.md), with the suggested citation for works and for
@@ -114,9 +133,10 @@ the dataset.
 | `mapping.mjs` | source words to vocabulary ids |
 | `select.mjs` | balanced selection |
 | `images.mjs` | image download and WebP conversion |
-| `refs.mjs` | references (Wikidata, ULAN, VIAF, accession numbers) and raw records |
+| `refs.mjs` | references (Wikidata, ULAN, VIAF, accession numbers), raw records, provenance |
+| `provenance.mjs` | the provenance field: the source's text, the flags, known claims |
 | `write.mjs` | output files |
 | `sources/*.mjs` | one module per source |
 | `lib/http.mjs`, `lib/util.mjs` | cached polite HTTP, hashing, small helpers |
 | `check.mjs` | validates a built `artworks.json` (no dependencies) |
-| `mapping.test.mjs` | unit tests for the mapping (`node --test`) |
+| `mapping.test.mjs`, `provenance.test.mjs` | unit tests for the mapping and the provenance (`node --test`) |

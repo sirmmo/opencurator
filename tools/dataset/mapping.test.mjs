@@ -152,3 +152,55 @@ test('Wikidata dates and Commons licences', () => {
   assert.equal(isFreeLicence('CC BY-SA 4.0', 'cc-by-sa-4.0'), false);
   assert.equal(isFreeLicence('CC BY 3.0', 'cc-by-3.0'), false);
 });
+
+// ------------------------------------------------------------------------------------- the long set
+
+const longVocab = await loadVocabulary(join(dirname(fileURLToPath(import.meta.url)), 'vocabulary.json'), 'long');
+const longTags = (o) => {
+  const r = mapRecord(rec(o), longVocab);
+  assert.ok(r.work, `dropped: ${r.reason}`);
+  return r.work.tags;
+};
+
+test('the classic vocabulary is unchanged; the long one appends its values', () => {
+  for (const f of vocab.names) assert.deepEqual(longVocab.facets[f].slice(0, vocab.facets[f].length), vocab.facets[f]);
+  assert.ok(!('long' in vocab.raw));
+  assert.ok(longVocab.facets.type.includes('photograph') && !vocab.facets.type.includes('photograph'));
+});
+
+test('the sets do not overlap: the classic drops works after 1750, the long works by 1750', () => {
+  const base = { title: 'A View of the Harbour', year_start: 1760, year_end: 1770, medium: 'Oil on canvas', hints: { kind: ['Painting'], culture: ['British'] } };
+  assert.equal(mapRecord(rec(base), vocab).reason, 'made after 1750');
+  assert.equal(longTags(base).era, 'enlightenment');
+  assert.equal(mapRecord(rec({ ...base, year_start: 1740 }), longVocab).reason, 'made by 1750');
+});
+
+test('an albumen print is a photograph; a gelatin silver print is not silver', () => {
+  const t = longTags({
+    title: 'Slave Pen, Alexandria, Virginia', year_start: 1863, year_end: 1863, medium: 'Albumen silver print from glass negative',
+    hints: { kind: ['Photograph', 'Photographs'], dept: 'Photographs', culture: ['American'] },
+  });
+  assert.deepEqual([t.type, t.culture, t.era, t.place, t.material], ['photograph', 'american', '19th-century', 'north-america', 'photo']);
+  assert.equal(mapMaterial(rec({ title: 'x', medium: 'Gelatin silver print' }), 'photograph', 1930), 'photo');
+});
+
+test('the long set\'s cultures: Native American, Latin American after independence, Oceanic, Russian', () => {
+  const c = (culture, year) => mapCulture(rec({ title: 'x', hints: { culture: [culture] } }), year);
+  assert.equal(c('Lakota', 1880), 'native-american');
+  assert.equal(c('Native American', 1880), 'native-american');
+  assert.equal(c('American', 1880), 'american');
+  assert.equal(c('African American', 1930), 'american');
+  assert.equal(c('Mexican', 1790), 'spanish');
+  assert.equal(c('Mexican', 1890), 'latin-american');
+  assert.equal(c('Maori', 1850), 'oceanic');
+  assert.equal(c('Russian', 1900), 'russian');
+  assert.equal(c('Russian', 1700), 'byzantine');
+  assert.equal(c('Maori', 1700), null);
+});
+
+test('tsuba are arms, not design; a side chair is design; plastics are plastics', () => {
+  assert.equal(mapType(rec({ title: 'Sword Guard', medium: 'Iron, gold', hints: { kind: ['Sword guard (Tsuba)', 'Sword Furniture-Tsuba'] } }), 1867), 'arms');
+  assert.equal(mapType(rec({ title: 'Side Chair', medium: 'Mahogany', hints: { kind: ['Side chair', 'Furniture'] } }), 1880), 'design');
+  assert.equal(mapMaterial(rec({ title: 'x', medium: 'Molded plastic, steel' }), 'design', 1960), 'plastic');
+  assert.equal(mapMaterial(rec({ title: 'x', medium: 'Pine resin, lacquer' }), 'metalwork', 1600), 'wood');
+});

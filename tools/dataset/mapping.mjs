@@ -7,14 +7,25 @@
 // rule that matches wins, so specific rules come before general ones. Text is lower-cased and
 // stripped of accents before matching. docs/pages/data.md describes the same tables in prose.
 import { readFile } from 'node:fs/promises';
+import { provenanceOf } from './provenance.mjs';
 
-/** Reads vocabulary.json into { facets: {facet: [ids]}, labels, eras, raw }. */
-export async function loadVocabulary(file) {
-  const raw = JSON.parse(await readFile(file, 'utf8'));
+/** The first year of the long set: works made after the classic set's 1750. */
+export const LONG_FROM = 1751;
+
+/**
+ * Reads vocabulary.json into { facets: {facet: [ids]}, labels, eras, raw, set }. With set 'long',
+ * each facet's values are the classic ones followed by the additions under "long" (and so are the
+ * place edges); with 'classic' (the default) the additions are left out, so the classic vocabulary
+ * stays exactly as it was.
+ */
+export async function loadVocabulary(file, set = 'classic') {
+  const { long = {}, ...base } = JSON.parse(await readFile(file, 'utf8'));
+  const raw = { ...base };
+  if (set === 'long') for (const [k, v] of Object.entries(long)) if (k !== '_doc') raw[k] = [...(base[k] || []), ...v];
   const names = ['type', 'culture', 'era', 'place', 'subject', 'material'];
   const facets = Object.fromEntries(names.map((f) => [f, raw[f].map((v) => v[0])]));
   const labels = Object.fromEntries(names.map((f) => [f, Object.fromEntries(raw[f].map((v) => [v[0], v[1]]))]));
-  return { facets, labels, eras: raw.era.map(([id, , from, to]) => ({ id, from, to })), raw, names };
+  return { facets, labels, eras: raw.era.map(([id, , from, to]) => ({ id, from, to })), raw, names, set };
 }
 
 /** Lower case, no accents, single spaces. */
@@ -103,18 +114,30 @@ const MATERIAL_WORDS = [
   ['natural', /\b(shell|shells|nautilus|mother-of-pearl|mother of pearl|nacre|pearls?|coral|tortoiseshell|turtle shell|horn|rhinoceros horn|ostrich egg|egg|coconut|amber|bezoar|seychelles nut|coco de mer|gourd|calabash|meteorite|fossil)\b/],
 ];
 
-/** The material named first in a text, or null. */
-function pickMaterial(t) {
+// After 1750 (the long set) a few more words, and two more materials: photographic prints are
+// their own (see mapMaterial), and plastics. These rules never apply to the classic set.
+const MATERIAL_WORDS_LONG = [
+  ['plastic', /\b(plastics?|acrylic sheet|plexiglas\w*|perspex|lucite|polyester|polyethylene|polypropylene|polyurethane|polystyrene|polycarbonate|polyvinyl\w*|pvc|vinyl|fiberglass|fibreglass|fiber-reinforced|epoxy|bakelite|celluloid|nylon|latex|rubber|foam|melamine|formica|synthetic resin|resin)\b/],
+  ['stone', /\b(concrete|cement|terrazzo)\b/],
+  ['iron', /\b(stainless steel|tubular steel|chrome-plated steel|chromed steel)\b/],
+];
+
+/** The material named first in a text, or null; `long` adds the rules of the long set. */
+function pickMaterial(t, long = false) {
   let best = null, at = Infinity;
-  for (const [id, re] of MATERIAL_WORDS) {
+  for (const [id, re] of long ? [...MATERIAL_WORDS_LONG, ...MATERIAL_WORDS] : MATERIAL_WORDS) {
     const m = re.exec(t);
     if (m && m.index < at) (best = id), (at = m.index);
   }
   return best;
 }
 
-/** The main material from medium and material hints; `type` settles a few cases. */
-export function mapMaterial(rec, type) {
+/** The main material from medium and material hints; `type` settles a few cases. `year` (the
+ *  work's representative year) turns on the long set's rules after 1750. */
+export function mapMaterial(rec, type, year = -Infinity) {
+  const long = year >= LONG_FROM;
+  if (type === 'photograph') return 'photo';
+  if (type === 'poster') return 'paper';
   const medium = norm(rec.medium);
   const extra = norm((rec.hints?.material || []).join(', '));
   const text = medium || extra;
@@ -127,11 +150,11 @@ export function mapMaterial(rec, type) {
   if (type === 'drawing') return has('parchment') ? 'parchment' : 'paper';
   if (type === 'book') {
     if (has('parchment')) return 'parchment';
-    const b = pickMaterial(text);
+    const b = pickMaterial(text, long);
     return !b || b === 'paint' ? 'paper' : b; // a silk sutra cover is cloth, a tablet clay
   }
   if (type === 'textile') return 'cloth';
-  const pick = pickMaterial;
+  const pick = (t) => pickMaterial(t, long);
   // "Canvas" and "panel" only mean paint/wood on paintings; elsewhere ignore paint words.
   let m = pick(text) || pick(extra);
   if (m === 'paint' || m === 'paper') {
@@ -150,12 +173,30 @@ export function mapMaterial(rec, type) {
   return m;
 }
 
-/** The type, or null. */
-export function mapType(rec) {
+// The long set's own types: photographs (by name, department or process), posters, and furniture
+// and design. They are tried first, and only for works made after 1750.
+const PHOTO_KIND = /\b(photographs?|photography|photographic|daguerreotypes?|ambrotypes?|tintypes?|ferrotypes?|calotypes?|cyanotypes?|carte[- ]de[- ]visite|cartes de visite|cabinet cards?|stereographs?|stereoviews?|stereo ?cards?|autochromes?|photogravures?|photo albums?)\b/;
+const PHOTO_MEDIUM = /^(albumen|salted paper|gelatin silver|gelatin dry plate|platinum|palladium|daguerreotype|ambrotype|tintype|calotype|cyanotype|collodion|autochrome|chromogenic|dye transfer|inkjet print|pigment print|silver dye bleach|woodburytype|carbon print|gum bichromate|photogravure|waxed paper negative|glass negative|gelatin silver print|photograph)\b/;
+const POSTER = /\b(posters?|affiches?|plakat)\b/;
+const DESIGN_KIND = /\b(furniture|chairs?|armchairs?|side chairs?|rocking chairs?|stools?|sofas?|settees?|couch|tables?|desks?|secretary|bookcases?|cabinets?|wardrobes?|chests? of drawers|commodes?|bureaus?|beds?|lamps?|lighting|chandeliers?|lighting fixtures?|wallpapers?|architectural models?|architecture model|maquettes?|industrial design|product design|radios?|telephones?|typewriters?|televisions?|appliances?|automobiles?|bicycles?|design objects?)\b/;
+
+function longType(rec, kind, dept, title, medium) {
+  if (PHOTO_KIND.test(kind) || PHOTO_MEDIUM.test(medium) || (/\bphotograph/.test(dept) && !/\b(video|film|digital video)\b/.test(kind + ' ' + medium))) return 'photograph';
+  if (POSTER.test(kind) || (POSTER.test(title) && /\b(lithograph|offset|screenprint|print|paper)\b/.test(medium))) return 'poster';
+  if (DESIGN_KIND.test(kind) && !/\b(paintings?|drawings?|prints?|photographs?|sword|arms|armou?r)\b/.test(kind)) return 'design';
+  return null;
+}
+
+/** The type, or null. `year` (the representative year) turns on the long set's types after 1750. */
+export function mapType(rec, year = -Infinity) {
   const kind = norm((rec.hints?.kind || []).join(' | '));
   const dept = norm(rec.hints?.dept);
   const title = norm(rec.title);
   const medium = norm(rec.medium);
+  if (year >= LONG_FROM) {
+    const t = longType(rec, kind, dept, title, medium);
+    if (t) return t;
+  }
   // Naturalia, mounted or not: a shell, nut, egg, horn or coral named in the title and present in
   // the medium (a silver egg cup or a terracotta jar painted with nautiluses is not one), or a
   // rhinoceros horn, nautilus, coconut, ostrich egg or coral object that is not a small carving.
@@ -177,11 +218,11 @@ export function mapType(rec) {
   t = first(TYPE_DEPT, dept, 0);
   if (t) return t;
   if (CERAMIC_CLASS.test(kind) && !/bronze|silver|gold/.test(kind)) {
-    const m = mapMaterial(rec, null);
+    const m = mapMaterial(rec, null, year);
     if (m === 'clay' || m === 'glass' || !m) return 'ceramic';
   }
   if (METAL_CLASS.test(kind) || VESSEL.test(kind) || CERAMIC_CLASS.test(kind)) {
-    const m = mapMaterial(rec, null);
+    const m = mapMaterial(rec, null, year);
     if (m === 'clay' || m === 'glass') return 'ceramic';
     if (['bronze', 'gold', 'silver', 'iron'].includes(m)) return 'metalwork';
     if (m === 'natural' && (NATURALIA_TITLE.test(title) || (NATURALIA_MEDIUM.test(medium) && !CARVING.test(title)))) return 'naturalia';
@@ -199,7 +240,7 @@ export function mapType(rec) {
 // Culture. Rules with a year range apply only to works dated inside it (so "Italy" before 600 is
 // Roman, after it Italian). The culture-like hints are tried first, then the place hints.
 
-const C = [
+const C_CLASSIC = [
   ['german', /\bholy roman\b/],
   ['byzantine', /\b(georgian)\b/, -Infinity, 1713],
   ['byzantine', /\b(byzantine|post-byzantine|russian|russia|muscov\w*|novgorod|pskov|armenian|armenia|serbian|bulgarian|cretan|orthodox|slavonic|syriac|moldavian|wallachian|ruthenian)\b/],
@@ -237,6 +278,19 @@ const C = [
   ['roman', /\b(france|french|gaul|britain|england|germany|german|trier|cologne|spain|hispania)\b/, -Infinity, 449],
 ];
 
+// The long set's cultures, for works made after 1750 only: they come before the rules above, and
+// win a tie (the rule whose match starts earliest in the text still wins: "Native American" is not
+// "American", "Latin American" not "American", "New Mexico" not Mexico). Mexico, the Caribbean and
+// South America are Latin American after independence (from 1811); before it, Spanish & Portuguese
+// as in the classic set. Russian works are Russian & Soviet, no longer Byzantine & Orthodox.
+const C_LONG = [
+  ['native-american', /\b(native american|american indian|first nations|indigenous (north )?american|lakota|dakota|sioux|cheyenne|crow \(|crow peoples?|blackfeet|blackfoot|plains|navajo|dine|hopi|zuni|pueblo|acoma|apache|tlingit|haida|kwakwaka'?wakw|kwakiutl|tsimshian|nuu-chah-nulth|nuxalk|bella coola|northwest coast|inuit|inupiaq|yupik|yup'ik|aleut|unangan|cree|ojibwe?|ojibwa|chippewa|anishinaabe|iroquois|haudenosaunee|seneca|mohawk|onondaga|tuscarora|cherokee|seminole|choctaw|chickasaw|creek \(|muscogee|kiowa|comanche|osage|pawnee|arapaho|shoshone|nez perce|yakama|pomo|washoe|chumash|mi'?kmaq|micmac|wabanaki|penobscot|passamaquoddy|menominee|potawatomi|winnebago|ho-chunk|meskwaki|mesquakie|sauk|lenape|delaware \(|shawnee|huron|wendat|metis|cahuilla|yokuts|maidu|hupa|karuk|yurok|tohono o'?odham|pima|akimel|mojave|havasupai|ute|paiute|assiniboine|mandan|hidatsa|arikara|omaha|ponca|otoe|missouria|kansa|caddo|wichita|athabaskan|gwich'?in|dene)\b/, 1751],
+  ['oceanic', /\b(oceania|oceanic|pacific islands?|polynesia\w*|melanesia\w*|micronesia\w*|maori|new zealand|aotearoa|hawaii\w*|samoa\w*|tonga\w*|fiji\w*|tahiti\w*|society islands|austral islands|marquesas|cook islands|easter island|rapa nui|new guinea|papua\w*|sepik|asmat|abelam|iatmul|solomon islands|vanuatu|new hebrides|new caledonia\w*|kanak|new ireland|new britain|admiralty islands|torres strait|aborigin\w*|australia\w*|caroline islands|marshall islands|kiribati|gilbert islands|tuvalu|nauru|palau|belau|yap|chuuk|truk|tokelau|niue|bismarck archipelago|massim|trobriand)\b/, 1751],
+  ['latin-american', /\b(latin american?|latinx?|hispanic american|mexico|mexican|puebla|oaxaca|guadalajara|jalisco|michoacan|guanajuato|veracruz|chiapas|yucatan|guatemala\w*|honduras|honduran|el salvador|salvadoran|belize|costa rica\w*|panama\w*|nicaragua\w*|cuba\w*|havana|haiti\w*|dominican republic|puerto ric\w*|jamaica\w*|trinidad|caribbean|antilles|brazil\w*|rio de janeiro|sao paulo|bahia|argentin\w*|buenos aires|chile\w*|santiago de chile|peru|peruvian|lima|cuzco|cusco|bolivia\w*|ecuador\w*|quito|colombia\w*|bogota|venezuela\w*|caracas|uruguay\w*|montevideo|paraguay\w*|south america\w*|central america\w*)\b/, 1811],
+  ['russian', /\b(russian|russia|soviet|ussr|u\.s\.s\.r\.|st\.? petersburg|saint petersburg|petrograd|leningrad|moscow|ukrain\w*|kiev|kyiv|belarus\w*|byelorussia\w*|imperial russia)\b/, 1751],
+  ['american', /\b(african[- ]americans?|american|united states|u\.s\.a?\.?|usa|new york|brooklyn|boston|philadelphia|chicago|baltimore|new england|massachusetts|connecticut|rhode island|new hampshire|vermont|maine|pennsylvania|new jersey|delaware|maryland|virginia|carolina|georgia, us|kentucky|tennessee|ohio|cincinnati|indiana|illinois|michigan|detroit|wisconsin|minnesota|iowa|missouri|st\.? louis|louisiana|new orleans|texas|california|san francisco|los angeles|oregon|washington, d\.?c\.?|new mexico|arizona|colorado|utah|nevada|alaska|canadian|canada|quebec|montreal|toronto|ontario|nova scotia|british columbia)\b/, 1751],
+];
+
 // Last resort, from the object's name and title.
 const BY_KIND = [
   ['byzantine', /\b(icons?|iconostasis)\b/, 330],
@@ -263,12 +317,17 @@ const ISLAMIC_PLACE = [
 export function mapCulture(rec, year) {
   const h = rec.hints || {};
   const dept = norm(h.dept);
-  const cult = (h.culture || []).map(norm);
+  // After 1750 the long set's cultures come first; Oceania and North America have one there; and a
+  // revival style ("Greek Revival", "Egyptian Revival") names a taste, not a culture.
+  const long = year >= LONG_FROM;
+  const unstyle = (t) => (long ? t.replace(/\b[a-z-]+ revival\b/g, ' ') : t);
+  const cult = (h.culture || []).map(norm).map(unstyle);
   const places = (h.place || []).map(norm);
   const all = [...cult, norm(h.artistBio)].join(' | ');
-  if (NO_CULTURE.test(all + ' | ' + places.join(' | '))) return null;
+  const C = long ? [...C_LONG, ...C_CLASSIC] : C_CLASSIC;
+  if (!long && NO_CULTURE.test(all + ' | ' + places.join(' | '))) return null;
   if (/egyptian art/.test(dept) && !/\b(roman|greek|coptic|byzantine|islamic|meroitic|nubian|kushite)\b/.test(all)) return year <= 640 ? 'egyptian' : null;
-  if (/ancient west asian|ancient near eastern/.test(dept)) return 'near-eastern';
+  if (/ancient west asian|ancient near eastern/.test(dept) && !long) return 'near-eastern';
   if (/islamic art/.test(dept) && year >= 622) {
     if (/\b(armenian|georgian|byzantine|coptic|syriac|ethiopian)\b/.test(all)) return earliest(C, all, year);
     for (const p of [...places, ...cult]) {
@@ -309,6 +368,14 @@ const P = [
   ['south-america', /\b(peru|bolivia|ecuador|colombia|chile|argentina|brazil|venezuela|paraguay|uruguay|guyana|suriname|south america|andes|andean|cuzco|cusco|lima|nazca|nasca|moche|ica|chimu|lambayeque|tiwanaku|potosi|quito|bogota)\b/],
 ];
 
+// The long set's regions, for works made after 1750: tried before the rules above.
+const P_LONG = [
+  ['oceania', /\b(oceania|pacific islands?|polynesia\w*|melanesia\w*|micronesia\w*|new zealand|aotearoa|hawaii\w*|honolulu|samoa|tonga|fiji|tahiti|society islands|marquesas|cook islands|easter island|rapa nui|new guinea|papua\w*|sepik|solomon islands|vanuatu|new hebrides|new caledonia|new ireland|new britain|admiralty islands|torres strait|australia\w*|sydney|melbourne|caroline islands|marshall islands|kiribati|tuvalu|nauru|palau|yap|chuuk|bismarck archipelago|trobriand)\b/],
+  ['north-america', /\b(united states|u\.s\.a?\.?|usa|america|new york|brooklyn|boston|philadelphia|chicago|baltimore|new england|massachusetts|connecticut|rhode island|new hampshire|vermont|pennsylvania|new jersey|maryland|virginia|carolina|kentucky|tennessee|ohio|cincinnati|indiana|illinois|michigan|detroit|wisconsin|minnesota|iowa|missouri|st\.? louis|louisiana|new orleans|texas|california|san francisco|los angeles|oregon|washington, d\.?c\.?|new mexico|arizona|colorado|utah|nevada|montana|wyoming|dakota|nebraska|kansas|oklahoma|idaho|alaska|canada|quebec|montreal|toronto|ontario|nova scotia|british columbia|alberta|manitoba|saskatchewan|labrador|newfoundland|great plains|northwest coast|arctic)\b/],
+  ['mesoamerica', /\b(cuba|havana|haiti|dominican republic|puerto rico|jamaica|caribbean|antilles|trinidad)\b/],
+  ['south-america', /\b(brazil|rio de janeiro|sao paulo|bahia|buenos aires|montevideo|caracas|santiago de chile)\b/],
+];
+
 export const CULTURE_HOME = {
   dutch: 'western-europe', flemish: 'western-europe', french: 'western-europe', british: 'western-europe',
   german: 'central-europe', italian: 'southern-europe', spanish: 'southern-europe', greek: 'southern-europe',
@@ -316,6 +383,9 @@ export const CULTURE_HOME = {
   islamic: 'near-east', persian: 'persia', ottoman: 'near-east', indian: 'south-asia', chinese: 'east-asia',
   japanese: 'east-asia', korean: 'east-asia', 'southeast-asian': 'southeast-asia', african: 'sub-saharan-africa',
   mesoamerican: 'mesoamerica', andean: 'south-america',
+  // The long set's cultures.
+  american: 'north-america', 'native-american': 'north-america', 'latin-american': 'south-america',
+  russian: 'central-europe', oceanic: 'oceania',
 };
 
 // Where works of a culture can have been made. Museums often record where an ancient object was
@@ -339,11 +409,14 @@ const CULTURE_PLACES = {
   african: ['sub-saharan-africa'],
   mesoamerican: ['mesoamerica'],
   andean: ['south-america'],
+  'native-american': ['north-america'],
+  oceanic: ['oceania'],
 };
 
-export function mapPlace(rec, culture) {
+export function mapPlace(rec, culture, year = -Infinity) {
+  const rules = year >= LONG_FROM ? [...P_LONG, ...P] : P;
   for (const p of rec.hints?.place || []) {
-    const id = earliest(P, norm(p), 0);
+    const id = earliest(rules, norm(p), 0);
     if (!id) continue;
     return !CULTURE_PLACES[culture] || CULTURE_PLACES[culture].includes(id) ? id : CULTURE_HOME[culture];
   }
@@ -381,9 +454,15 @@ const NOT_A_NAME = /\b(figures?|seated|standing|kneeling|striding|reclining|head
 const TYPE_DEFAULT_SUBJECT = {
   naturalia: 'nature', scientific: 'learning', arms: 'power', coin: 'power', book: 'learning',
   instrument: 'everyday', textile: 'ornament', ceramic: 'ornament', metalwork: 'ornament',
+  // The long set's types.
+  design: 'everyday', poster: 'everyday', photograph: 'everyday',
 };
 
-export function mapSubject(rec, type, culture) {
+// Abstraction (the long set, works made from 1900): named so in the title or the subject terms.
+const ABSTRACT = /\b(abstract\w*|abstraction|non-objective|suprematis\w*|constructivis\w*|neoplasti\w*|composition (no\.?|number|with|in)|counter-composition|improvisation|colou?r field|concrete art|op art|minimalis\w*|geometric abstraction|black square|white on white)\b/;
+
+export function mapSubject(rec, type, culture, year = -Infinity) {
+  if (year >= 1900 && (ABSTRACT.test(norm(rec.title)) || ABSTRACT.test(norm((rec.hints?.subject || []).join(' | '))))) return 'abstraction';
   if (type === 'naturalia') return 'nature';
   if (type === 'scientific') return 'learning';
   if (type === 'arms') return 'power';
@@ -444,28 +523,35 @@ export function mapRecord(rec, vocab) {
   if (!Number.isFinite(a)) a = b;
   if (!Number.isFinite(b)) b = a;
   if (a > b) [a, b] = [b, a];
-  if (b > 1750) return { reason: 'made after 1750' };
+  // The classic set: made by 1750. The long set: begun after 1750 (so that no work is in both).
+  const long = vocab.set === 'long';
+  if (!long && b > 1750) return { reason: 'made after 1750' };
+  if (long && a < LONG_FROM) return { reason: 'made by 1750' };
+  // Images only of works ended by 1930; later ones come as data-only works, from their own lists.
+  if (long && rec.rights !== 'in copyright' && b > 1930) return { reason: 'public domain, but ended after 1930' };
   const year = Math.round((a + b) / 2);
   if (!rec.date) return { reason: 'no date text' };
   if (!(rec.medium || '').trim()) return { reason: 'no medium' };
   // Trust the date text over the numbers when it names a later time ("19th century", "1820").
-  if (/\b(19|20|21)th\b|\b(175[1-9]|17[6-9]\d|1[89]\d\d|20\d\d)s?\b/i.test(rec.date.replace(/\b\d{3,4}\s*(BCE|B\.C\.|BC)\b/gi, '')) &&
+  if (!long && /\b(19|20|21)th\b|\b(175[1-9]|17[6-9]\d|1[89]\d\d|20\d\d)s?\b/i.test(rec.date.replace(/\b\d{3,4}\s*(BCE|B\.C\.|BC)\b/gi, '')) &&
       !/\bA\.?H\.?\b/.test(rec.date)) return { reason: 'made after 1750' };
   const culture = mapCulture(rec, year);
   if (!culture) return { reason: 'culture unmapped' };
   // Dates wider than this are too vague to place in an era; works from cultures without written
-  // records (African, American, Southeast Asian) are conventionally dated more broadly.
-  const broad = ['african', 'mesoamerican', 'andean', 'southeast-asian'].includes(culture) ? 2.5 : 1;
-  if (b - a > broad * (year < -1000 ? 1000 : year < 1000 ? 500 : 200)) return { reason: 'date too vague' };
-  const type = mapType(rec);
+  // records (African, American, Southeast Asian) are conventionally dated more broadly. The long
+  // set's ages are shorter: 50 years at most (twice that for those cultures, and for Oceania's and
+  // Native North America's).
+  const broad = ['african', 'mesoamerican', 'andean', 'southeast-asian', 'oceanic', 'native-american'].includes(culture) ? (long ? 2 : 2.5) : 1;
+  if (b - a > broad * (long ? 50 : year < -1000 ? 1000 : year < 1000 ? 500 : 200)) return { reason: 'date too vague' };
+  const type = mapType(rec, year);
   if (!type) return { reason: 'type unmapped' };
-  const place = mapPlace(rec, culture);
+  const place = mapPlace(rec, culture, year);
   if (!place) return { reason: 'place unmapped' };
   const era = eraOf(year, vocab);
   if (!era) return { reason: 'era unmapped' };
-  const subject = mapSubject(rec, type, culture);
+  const subject = mapSubject(rec, type, culture, year);
   if (!subject) return { reason: 'subject unmapped' };
-  const material = mapMaterial(rec, type);
+  const material = mapMaterial(rec, type, year);
   if (!material) return { reason: 'material unmapped' };
   const tags = { type, culture, era, place, subject, material };
   for (const f of vocab.names) if (!vocab.facets[f].includes(tags[f])) return { reason: `bad ${f} ${tags[f]}` };
@@ -479,5 +565,12 @@ export function mapRecord(rec, vocab) {
     source_type: [...new Set(hints?.kind || [])].join('; ').slice(0, 200),
   };
   const work = { ...rest, title, maker, year, year_start: a, year_end: b, tags, ...sourceText };
-  return { work: { ...work, quality: quality({ ...work, score, imageSize }) } };
+  let q = quality({ ...work, score, imageSize });
+  // The long set prefers works whose source tells their provenance (+1), and more those whose
+  // provenance tells one of the stories the flags mark (+3): the museums' own nineteenth century.
+  if (long && rec.provenance_text) {
+    const p = provenanceOf(work, {}, rec.provenance_text);
+    q += 1 + (p.flags.length || p.claim ? 3 : 0);
+  }
+  return { work: { ...work, quality: q } };
 }

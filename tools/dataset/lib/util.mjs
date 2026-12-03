@@ -12,10 +12,12 @@ export function hash01(s) {
 export const hashOrder = (list, key = String) =>
   list.map((x) => [hash01(key(x)), x]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 
-/** Collapses whitespace, strips tags and control characters, trims, and cuts to max characters. */
+/** Collapses whitespace, strips tags (escaped or not) and control characters, trims, and cuts to max characters. */
 export function clean(s, max = 300) {
   if (s == null) return '';
-  let t = String(s).replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Some sources escape their markup ("&lt;i&gt;Tsuba&lt;/i&gt;"): unescape, then strip it.
+  let t = String(s).replace(/&(lt|gt|amp|quot|#39|apos);/g, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'", apos: "'" })[e])
+    .replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (t.length > max) t = t.slice(0, max - 1).replace(/[\s,;:.]+\S*$/, '') + '…';
   return t;
 }

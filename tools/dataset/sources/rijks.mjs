@@ -35,6 +35,32 @@ export const RECIPES = [
   ['medals', { type: 'medal', creationDate: '16*' }, 30],
 ];
 
+// The long set: works begun after 1750 that the Rijksmuseum marks public domain and has a picture of:
+// its great nineteenth-century photographs, Japanese prints, Dutch painting and design, and the
+// objects it holds from the former Dutch colonies (whose provenance it publishes).
+export const RECIPES_LONG = [
+  ['paintings-18', { type: 'painting', creationDate: '18*' }, 80],
+  ['paintings-17', { type: 'painting', creationDate: '17*' }, 30],
+  ['photos-18', { type: 'photograph', creationDate: '18*' }, 120],
+  ['photos-19', { type: 'photograph', creationDate: '19*' }, 30],
+  ['prints-18', { type: 'print', creationDate: '18*' }, 40],
+  ['posters', { type: 'poster', creationDate: '19*' }, 30],
+  ['japan', { description: 'Japan', creationDate: '18*' }, 40],
+  ['hiroshige', { creator: 'Utagawa Hiroshige' }, 15],
+  ['hokusai', { creator: 'Katsushika Hokusai' }, 15],
+  ['indonesia', { description: 'Indonesia', creationDate: '18*' }, 60],
+  ['lombok', { description: 'Lombok' }, 30],
+  ['java', { description: 'Java', creationDate: '18*' }, 30],
+  ['suriname', { description: 'Suriname', creationDate: '18*' }, 20],
+  ['kandy', { description: 'Kandy' }, 10],
+  ['furniture', { type: 'chair', creationDate: '19*' }, 20],
+  ['silver', { material: 'silver', creationDate: '18*' }, 30],
+  ['porcelain', { material: 'porcelain', creationDate: '18*' }, 30],
+  ['globes', { type: 'globe', creationDate: '18*' }, 10],
+  ['clocks', { type: 'clock', creationDate: '18*' }, 10],
+  ['models', { type: 'ship model' }, 15],
+];
+
 const qs = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 const AAT = (n) => `http://vocab.getty.edu/aat/${n}`;
 const ENGLISH = AAT(300388277);
@@ -107,6 +133,9 @@ export function toRecord(o) {
   const maker1 = [...collect(prod, 'carried_out_by')].find((p) => p?.type === 'Person');
   const eq = asList(maker1?.equivalent).map((e) => e.id);
   const pick = (re) => (eq.map((u) => re.exec(u)).find(Boolean) || [])[1] || '';
+  // The provenance statement (AAT 300444174), in English when there is one.
+  const prov = texts.filter((t) => isA(t, 300444174));
+  const provenance = (prov.find(english) || prov[0])?.content || '';
   const page = collect(o.subject_of, 'access_point').map((a) => a.id).find((u) => /rijksmuseum\.nl\/.*collectie|collection/.test(u));
   return {
     id: `rijks-${number}`,
@@ -123,6 +152,9 @@ export function toRecord(o) {
     image_url: image.replace(/\/full\/[^/]+\/0\/default\.jpg$/, '/full/400,/0/default.jpg'),
     image_licence: 'Public Domain Mark',
     image_credit: 'Rijksmuseum, Amsterdam (public domain)',
+    rights: 'public domain',
+    rights_reason: '',
+    provenance_text: clean(provenance, 4000),
     image_page: page || `https://www.rijksmuseum.nl/en/collection/${number}`,
     hints: {
       kind: kinds,
@@ -145,10 +177,10 @@ export function toRecord(o) {
   };
 }
 
-/** Fetches the Rijksmuseum's candidate records (cached). */
-export async function fetchRijks(http, log) {
+/** Fetches the Rijksmuseum's candidate records (cached): the classic recipes, or the long set's. */
+export async function fetchRijks(http, log, recipes = RECIPES) {
   const chosen = new Set();
-  for (const [label, params, take] of RECIPES) {
+  for (const [label, params, take] of recipes) {
     const uris = await searchUris(http, params, Math.max(300, take * 3));
     let added = 0;
     for (const u of hashOrder(uris)) {
@@ -177,3 +209,5 @@ export async function fetchRijks(http, log) {
   }
   return recs.filter(Boolean);
 }
+
+export const fetchRijksLong = (http, log) => fetchRijks(http, log, RECIPES_LONG);

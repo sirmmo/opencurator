@@ -61,9 +61,11 @@ export function selectWorks(works, vocab, opts = {}) {
     for (const v of vocab.facets[f]) supply.push([f, v, ranked.filter((w) => w.tags[f] === v)]);
   }
   supply.sort((a, b) => a[2].length - b[2].length || (a[0] + a[1] < b[0] + b[1] ? -1 : 1));
+  // A value may have its own floor (`floorFor`, e.g. { 'type:photograph': 120 }).
+  const floorOf = (f, v) => o.floorFor?.[`${f}:${v}`] ?? o.floor[f];
   for (const [f, v, list] of supply) {
     for (const w of list) {
-      if ((count[f][v] || 0) >= o.floor[f]) break;
+      if ((count[f][v] || 0) >= floorOf(f, v)) break;
       if (fits(w)) take(w);
     }
   }
