@@ -37,7 +37,7 @@ Options:
 | --- | --- | --- |
 | `--out DIR` | `../../../wunderkammer/data` | where `artworks.json`, `img/`, `CREDITS.md` and `stats.json` go |
 | `--cache DIR` | `$DATASET_CACHE`, else a folder in the system temp directory | every downloaded response and image; never put it in a repository |
-| `--stage S` | `all` | `fetch`, `map`, `select` or `write` (see below) |
+| `--stage S` | `all` | `fetch`, `map`, `select` or `write` (see below), or `relabel`: rewrite every output from the works published in `--out`, both sets, with `overrides.tsv` applied (no cache, no network) |
 | `--set S` | `classic` | `classic` (works made by 1750, `artworks.json`) or `long` (the modern set, written with the classic one to `artworks-long.json`) |
 | `--sources LIST` | `met,aic,wikidata,rijksmuseum` | sources for the fetch stage |
 | `--target N` | `3000` (`1100` with `--set long`) | number of works to select (works of the previous build are kept and counted); with `--set long`, the works with images |
@@ -96,6 +96,17 @@ flattened, with a citation line), `CREDITS.md` and `stats.json`. Every field is 
 [`docs/pages/data.md`](../../docs/pages/data.md), with the suggested citation for works and for
 the dataset.
 
+## Curated corrections
+
+`<out>/overrides.tsv` (Wunderkammer's `data/overrides.tsv`) holds corrections a curator made by
+checking works against their museums' records, kept with the game's data so that every rebuild
+keeps them. It is tab-separated with a header: `id`, `field` (a facet, or `year`, which sets the
+age), `value`, `was` (what the mapping gave), `source`, `reason`; `#` lines are comments.
+`overrides.mjs` applies the rows over the mapping in the map stage (so the select stage balances on
+the corrected tags) and again in the write stage, refuses a value outside the vocabulary, and reports
+a row whose `was` the mapping no longer gives. Titles, makers and dates are not overridden. After
+editing the file, `node build.mjs --stage relabel --out <out>` rewrites the outputs.
+
 ## How it works
 
 1. **fetch** (`sources/*.mjs`): each source returns candidate records in one common shape: the
@@ -136,6 +147,7 @@ the dataset.
 | `refs.mjs` | references (Wikidata, ULAN, VIAF, accession numbers), raw records, provenance |
 | `provenance.mjs` | the provenance field: the source's text, the flags, known claims |
 | `write.mjs` | output files |
+| `overrides.mjs` | curated corrections (`<out>/overrides.tsv`) over the mapping |
 | `sources/*.mjs` | one module per source |
 | `lib/http.mjs`, `lib/util.mjs` | cached polite HTTP, hashing, small helpers |
 | `check.mjs` | validates a built `artworks.json` (no dependencies) |

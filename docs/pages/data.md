@@ -452,6 +452,17 @@ North America with Western Europe, Mexico & Central America, East Asia and Ocean
 Southeast Asia, North America and South America. A game that uses the long vocabulary needs these
 regions (and the `oceania` continent) in its own configuration.
 
+### Curated corrections
+
+The rules above get some works wrong. A curator who checks a work against its museum's record can
+correct its tags in the game's `overrides.tsv` (Wunderkammer's `data/overrides.tsv`): one row per
+work and field, with the value the rules gave, the source of the correction and its reason. The
+builder applies the rows over the mapping in the map and write stages, so a rebuild keeps them, and
+`--stage relabel` rewrites the outputs with them without the cache. Only tags and a work's
+representative year are corrected; titles, makers and dates stay the museum's words. Wunderkammer's
+first 66 rows come from the curation of its tabletop edition. The counts below include them, so a
+few values sit just past the selection's caps.
+
 ## Images
 
 Images are downloaded small where the source allows it (the Met's `primaryImageSmall`, IIIF at
@@ -466,7 +477,7 @@ The tables below are written by the builder at the end of every build (`docs/dat
 holds the same counts as plain text).
 
 <!-- counts:start -->
-Built 2026-12-03: **3482 works**, 2000 in the classic set and 1482 in the modern set (1100 with images, 382 data-only). Sources: Art Institute of Chicago 923, The Metropolitan Museum of Art 1954, Rijksmuseum 109, Wikidata and Wikimedia Commons 496.
+Built 2026-12-22: **3482 works**, 2000 in the classic set and 1482 in the modern set (1100 with images, 382 data-only). Sources: Art Institute of Chicago 923, The Metropolitan Museum of Art 1954, Rijksmuseum 109, Wikidata and Wikimedia Commons 496.
 Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB; artworks-long.json: 4.27 MB; raw records: 7.5 MB.
 
 | Reference | Works |
@@ -495,17 +506,17 @@ Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB
 
 | Value | Label | Classic | Modern, images | Modern, data-only |
 | --- | ---: | ---: | ---: | ---: |
-| `painting` | Painting | 286 | 165 | 60 |
-| `sculpture` | Sculpture | 300 | 78 | 52 |
-| `drawing` | Drawing & print | 106 | 119 | 33 |
+| `painting` | Painting | 285 | 165 | 60 |
+| `sculpture` | Sculpture | 305 | 78 | 52 |
+| `drawing` | Drawing & print | 108 | 119 | 33 |
 | `textile` | Textile | 126 | 86 | 60 |
 | `ceramic` | Ceramics & glass | 300 | 51 | 31 |
 | `metalwork` | Metalwork & jewellery | 162 | 53 | 10 |
-| `coin` | Coin & medal | 118 | 46 | 2 |
-| `book` | Manuscript & book | 273 | 80 | 7 |
-| `instrument` | Musical instrument | 61 | 61 | 31 |
-| `naturalia` | Natural specimen | 35 | 24 | 0 |
-| `scientific` | Scientific object | 77 | 41 | 0 |
+| `coin` | Coin & medal | 117 | 46 | 2 |
+| `book` | Manuscript & book | 271 | 80 | 7 |
+| `instrument` | Musical instrument | 58 | 61 | 31 |
+| `naturalia` | Natural specimen | 34 | 24 | 0 |
+| `scientific` | Scientific object | 78 | 41 | 0 |
 | `arms` | Arms & armour | 156 | 55 | 5 |
 | `photograph` | Photograph | 0 | 138 | 48 |
 | `poster` | Poster | 0 | 54 | 4 |
@@ -515,21 +526,21 @@ Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB
 
 | Value | Label | Classic | Modern, images | Modern, data-only |
 | --- | ---: | ---: | ---: | ---: |
-| `dutch` | Dutch | 80 | 34 | 10 |
-| `flemish` | Flemish | 78 | 33 | 12 |
+| `dutch` | Dutch | 79 | 34 | 10 |
+| `flemish` | Flemish | 77 | 33 | 12 |
 | `italian` | Italian | 91 | 81 | 23 |
-| `french` | French | 122 | 88 | 32 |
-| `german` | German & Central European | 157 | 88 | 32 |
-| `spanish` | Spanish & Portuguese | 83 | 45 | 13 |
-| `british` | British | 61 | 86 | 32 |
-| `byzantine` | Byzantine & Orthodox | 93 | 20 | 0 |
-| `greek` | Greek | 80 | 0 | 0 |
-| `roman` | Roman & Etruscan | 85 | 0 | 0 |
+| `french` | French | 119 | 88 | 32 |
+| `german` | German & Central European | 163 | 88 | 32 |
+| `spanish` | Spanish & Portuguese | 84 | 45 | 13 |
+| `british` | British | 60 | 86 | 32 |
+| `byzantine` | Byzantine & Orthodox | 92 | 20 | 0 |
+| `greek` | Greek | 81 | 0 | 0 |
+| `roman` | Roman & Etruscan | 84 | 0 | 0 |
 | `egyptian` | Egyptian | 85 | 0 | 0 |
 | `near-eastern` | Ancient Near Eastern | 87 | 0 | 0 |
-| `islamic` | Islamic (Arab lands) | 95 | 38 | 11 |
-| `persian` | Persian | 98 | 37 | 7 |
-| `ottoman` | Ottoman | 82 | 35 | 2 |
+| `islamic` | Islamic (Arab lands) | 98 | 38 | 11 |
+| `persian` | Persian | 99 | 37 | 7 |
+| `ottoman` | Ottoman | 78 | 35 | 2 |
 | `indian` | Indian & Mughal | 98 | 41 | 15 |
 | `chinese` | Chinese | 94 | 40 | 14 |
 | `japanese` | Japanese | 90 | 46 | 32 |
@@ -551,8 +562,8 @@ Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB
 | `antiquity` | Antiquity | 344 | 0 | 0 |
 | `late-antiquity` | Late Antiquity | 141 | 0 | 0 |
 | `middle-ages` | Middle Ages | 419 | 0 | 0 |
-| `renaissance` | Renaissance | 458 | 0 | 0 |
-| `baroque` | Baroque | 437 | 0 | 0 |
+| `renaissance` | Renaissance | 457 | 0 | 0 |
+| `baroque` | Baroque | 438 | 0 | 0 |
 | `early-18th` | 18th century | 201 | 0 | 0 |
 | `enlightenment` | Enlightenment & Revolution | 0 | 286 | 0 |
 | `19th-century` | 19th century | 0 | 440 | 0 |
@@ -565,15 +576,15 @@ Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB
 
 | Value | Label | Classic | Modern, images | Modern, data-only |
 | --- | ---: | ---: | ---: | ---: |
-| `western-europe` | Western Europe | 300 | 220 | 88 |
+| `western-europe` | Western Europe | 301 | 220 | 88 |
 | `central-europe` | Central & Northern Europe | 205 | 153 | 43 |
-| `southern-europe` | Southern Europe | 300 | 133 | 35 |
-| `near-east` | Near East & Anatolia | 280 | 54 | 10 |
+| `southern-europe` | Southern Europe | 302 | 133 | 35 |
+| `near-east` | Near East & Anatolia | 278 | 54 | 10 |
 | `persia` | Persia & Central Asia | 145 | 40 | 7 |
 | `south-asia` | South Asia | 98 | 41 | 15 |
 | `southeast-asia` | Southeast Asia | 70 | 37 | 2 |
 | `east-asia` | East Asia | 242 | 116 | 54 |
-| `north-africa` | Egypt & North Africa | 131 | 32 | 3 |
+| `north-africa` | Egypt & North Africa | 130 | 32 | 3 |
 | `sub-saharan-africa` | Sub-Saharan Africa | 61 | 42 | 32 |
 | `mesoamerica` | Mexico & Central America | 81 | 32 | 9 |
 | `south-america` | South America | 87 | 41 | 22 |
@@ -584,24 +595,24 @@ Images: 3100 files, 37.7 MB in total, 12.5 KB on average; artworks.json: 2.46 MB
 
 | Value | Label | Classic | Modern, images | Modern, data-only |
 | --- | ---: | ---: | ---: | ---: |
-| `portrait` | Portrait | 121 | 125 | 39 |
-| `landscape` | Landscape | 105 | 78 | 25 |
+| `portrait` | Portrait | 118 | 125 | 39 |
+| `landscape` | Landscape | 104 | 78 | 25 |
 | `myth` | Myth & legend | 140 | 47 | 15 |
-| `religion` | Religion | 392 | 97 | 25 |
-| `everyday` | Everyday life | 194 | 253 | 120 |
-| `nature` | Nature | 255 | 105 | 27 |
-| `power` | Power & war | 320 | 147 | 23 |
-| `still-life` | Still life | 71 | 40 | 14 |
-| `ornament` | Ornament | 186 | 79 | 51 |
-| `learning` | Learning | 216 | 114 | 23 |
+| `religion` | Religion | 398 | 97 | 25 |
+| `everyday` | Everyday life | 200 | 253 | 120 |
+| `nature` | Nature | 245 | 105 | 27 |
+| `power` | Power & war | 323 | 147 | 23 |
+| `still-life` | Still life | 69 | 40 | 14 |
+| `ornament` | Ornament | 189 | 79 | 51 |
+| `learning` | Learning | 214 | 114 | 23 |
 | `abstraction` | Abstraction | 0 | 15 | 20 |
 
 ### Material counts
 
 | Value | Label | Classic | Modern, images | Modern, data-only |
 | --- | ---: | ---: | ---: | ---: |
-| `paint` | Paint | 262 | 162 | 58 |
-| `paper` | Paper & ink | 281 | 216 | 45 |
+| `paint` | Paint | 261 | 162 | 58 |
+| `paper` | Paper & ink | 282 | 216 | 45 |
 | `parchment` | Parchment | 96 | 27 | 0 |
 | `stone` | Stone & jade | 115 | 31 | 9 |
 | `bronze` | Bronze & copper | 193 | 56 | 15 |

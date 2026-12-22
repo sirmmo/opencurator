@@ -1,4 +1,4 @@
-OpenCurator artworks dataset, built 2026-12-03
+OpenCurator artworks dataset, built 2026-12-22
 3482 works (classic 2000, modern 1482); 3100 with an image, 382 data-only (in copyright); 2027 with a known maker
 sources: aic 923, met 1954, rijksmuseum 109, wikidata 496
 images: 3100 WebP files, 37.7 MB, average 12.5 KB
@@ -8,38 +8,38 @@ provenance: 717 with the source's provenance text, 2349 with a credit line only;
 
 facet value                classic  modern  images  data  label
 type:
-  painting                     286     225     165    60  Painting
-  sculpture                    300     130      78    52  Sculpture
-  drawing                      106     152     119    33  Drawing & print
+  painting                     285     225     165    60  Painting
+  sculpture                    305     130      78    52  Sculpture
+  drawing                      108     152     119    33  Drawing & print
   textile                      126     146      86    60  Textile
   ceramic                      300      82      51    31  Ceramics & glass
   metalwork                    162      63      53    10  Metalwork & jewellery
-  coin                         118      48      46     2  Coin & medal
-  book                         273      87      80     7  Manuscript & book
-  instrument                    61      92      61    31  Musical instrument
-  naturalia                     35      24      24     0  Natural specimen
-  scientific                    77      41      41     0  Scientific object
+  coin                         117      48      46     2  Coin & medal
+  book                         271      87      80     7  Manuscript & book
+  instrument                    58      92      61    31  Musical instrument
+  naturalia                     34      24      24     0  Natural specimen
+  scientific                    78      41      41     0  Scientific object
   arms                         156      60      55     5  Arms & armour
   photograph                     0     186     138    48  Photograph
   poster                         0      58      54     4  Poster
   design                         0      88      49    39  Furniture & design
 
 culture:
-  dutch                         80      44      34    10  Dutch
-  flemish                       78      45      33    12  Flemish
+  dutch                         79      44      34    10  Dutch
+  flemish                       77      45      33    12  Flemish
   italian                       91     104      81    23  Italian
-  french                       122     120      88    32  French
-  german                       157     120      88    32  German & Central European
-  spanish                       83      58      45    13  Spanish & Portuguese
-  british                       61     118      86    32  British
-  byzantine                     93      20      20     0  Byzantine & Orthodox
-  greek                         80       0       0     0  Greek
-  roman                         85       0       0     0  Roman & Etruscan
+  french                       119     120      88    32  French
+  german                       163     120      88    32  German & Central European
+  spanish                       84      58      45    13  Spanish & Portuguese
+  british                       60     118      86    32  British
+  byzantine                     92      20      20     0  Byzantine & Orthodox
+  greek                         81       0       0     0  Greek
+  roman                         84       0       0     0  Roman & Etruscan
   egyptian                      85       0       0     0  Egyptian
   near-eastern                  87       0       0     0  Ancient Near Eastern
-  islamic                       95      49      38    11  Islamic (Arab lands)
-  persian                       98      44      37     7  Persian
-  ottoman                       82      37      35     2  Ottoman
+  islamic                       98      49      38    11  Islamic (Arab lands)
+  persian                       99      44      37     7  Persian
+  ottoman                       78      37      35     2  Ottoman
   indian                        98      56      41    15  Indian & Mughal
   chinese                       94      54      40    14  Chinese
   japanese                      90      78      46    32  Japanese
@@ -58,8 +58,8 @@ era:
   antiquity                    344       0       0     0  Antiquity
   late-antiquity               141       0       0     0  Late Antiquity
   middle-ages                  419       0       0     0  Middle Ages
-  renaissance                  458       0       0     0  Renaissance
-  baroque                      437       0       0     0  Baroque
+  renaissance                  457       0       0     0  Renaissance
+  baroque                      438       0       0     0  Baroque
   early-18th                   201       0       0     0  18th century
   enlightenment                  0     286     286     0  Enlightenment & Revolution
   19th-century                   0     440     440     0  19th century
@@ -69,15 +69,15 @@ era:
   contemporary                   0     171       0   171  Contemporary
 
 place:
-  western-europe               300     308     220    88  Western Europe
+  western-europe               301     308     220    88  Western Europe
   central-europe               205     196     153    43  Central & Northern Europe
-  southern-europe              300     168     133    35  Southern Europe
-  near-east                    280      64      54    10  Near East & Anatolia
+  southern-europe              302     168     133    35  Southern Europe
+  near-east                    278      64      54    10  Near East & Anatolia
   persia                       145      47      40     7  Persia & Central Asia
   south-asia                    98      56      41    15  South Asia
   southeast-asia                70      39      37     2  Southeast Asia
   east-asia                    242     170     116    54  East Asia
-  north-africa                 131      35      32     3  Egypt & North Africa
+  north-africa                 130      35      32     3  Egypt & North Africa
   sub-saharan-africa            61      74      42    32  Sub-Saharan Africa
   mesoamerica                   81      41      32     9  Mexico & Central America
   south-america                 87      63      41    22  South America
@@ -85,21 +85,21 @@ place:
   oceania                        0      55      35    20  Oceania
 
 subject:
-  portrait                     121     164     125    39  Portrait
-  landscape                    105     103      78    25  Landscape
+  portrait                     118     164     125    39  Portrait
+  landscape                    104     103      78    25  Landscape
   myth                         140      62      47    15  Myth & legend
-  religion                     392     122      97    25  Religion
-  everyday                     194     373     253   120  Everyday life
-  nature                       255     132     105    27  Nature
-  power                        320     170     147    23  Power & war
-  still-life                    71      54      40    14  Still life
-  ornament                     186     130      79    51  Ornament
-  learning                     216     137     114    23  Learning
+  religion                     398     122      97    25  Religion
+  everyday                     200     373     253   120  Everyday life
+  nature                       245     132     105    27  Nature
+  power                        323     170     147    23  Power & war
+  still-life                    69      54      40    14  Still life
+  ornament                     189     130      79    51  Ornament
+  learning                     214     137     114    23  Learning
   abstraction                    0      35      15    20  Abstraction
 
 material:
-  paint                        262     220     162    58  Paint
-  paper                        281     261     216    45  Paper & ink
+  paint                        261     220     162    58  Paint
+  paper                        282     261     216    45  Paper & ink
   parchment                     96      27      27     0  Parchment
   stone                        115      40      31     9  Stone & jade
   bronze                       193      71      56    15  Bronze & copper

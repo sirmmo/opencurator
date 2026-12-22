@@ -4,7 +4,7 @@
 // credits; and, with --set long, the modern set: works begun after 1750, with public-domain images
 // to about 1925 and as data-only records (no image) after. Every work gets a provenance.
 //
-//   node build.mjs [--out DIR] [--cache DIR] [--stage fetch|map|select|write|all] [--set classic|long]
+//   node build.mjs [--out DIR] [--cache DIR] [--stage fetch|map|select|write|all|relabel] [--set classic|long]
 //                  [--sources met,aic,wikidata,rijksmuseum] [--target 3000] [--data-target 400]
 //                  [--built YYYY-MM-DD] [--new-images all|fast|none] [--fresh] [--offline]
 // --out defaults to ../../../wunderkammer/data (the game's data folder next to this repository),
@@ -19,7 +19,13 @@
 //           artworks-long.json (both sets), raw/<id>.json, export/*.csv|json, CREDITS.md,
 //           stats.json, docs/data/dataset.txt and the counts in docs/pages/data.md; the set not
 //           being built is read back from <out> as it is published
+//   relabel (not part of all) rewrite every output from the works published in <out>, both sets, with
+//           <out>/overrides.tsv applied: for new curated corrections, without the cache or the network
 // The same cache gives the same output: every choice is sorted or hash-ordered, never random.
+//
+// Curated corrections (overrides.mjs): <out>/overrides.tsv, rows of id, field, value, was, source and
+// reason, is applied over the mapping by the map stage and again by the write stage, so a rebuild
+// keeps them.
 //
 // Builds are incremental. The select stage keeps every work of the existing <out>/artworks.json
 // (unless --fresh) and only adds works up to --target; existing img/*.webp files and everything in
@@ -40,6 +46,7 @@ import { loadVocabulary, mapRecord } from './mapping.mjs';
 import { selectWorks } from './select.mjs';
 import { makeImages } from './images.mjs';
 import { writeOutputs } from './write.mjs';
+import { loadOverrides, applyOverrides } from './overrides.mjs';
 import { addReferences, addProvenance } from './refs.mjs';
 import { truthy } from './sources/wikidata.mjs';
 
@@ -110,6 +117,8 @@ async function stageMap(args, vocab) {
   const sorted = Object.entries(reasons).sort((a, b) => b[1] - a[1]);
   for (const [k, n] of sorted) log(`  dropped ${n}: ${k}`);
   mapped.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const { applied } = applyOverrides(mapped, await loadOverrides(join(args.out, 'overrides.tsv')), () => vocab, log);
+  if (applied) log(`map: ${applied} curated corrections applied (overrides.tsv)`);
   await writeJson(join(args.cache, 'work', `mapped${suffix(args)}.json`), mapped);
   await writeJson(join(args.cache, 'work', `dropped${suffix(args)}.json`), Object.fromEntries(sorted), true);
 }
@@ -239,10 +248,18 @@ async function published(args, file, set) {
   return { works, raw };
 }
 
+const loadVocabs = async () => ({ classic: await loadVocabulary(join(HERE, 'vocabulary.json'), 'classic'), long: await loadVocabulary(join(HERE, 'vocabulary.json'), 'long') });
+
+/** Applies <out>/overrides.tsv to works of both sets, each with its set's vocabulary. */
+async function curate(args, works, vocabs) {
+  const { applied } = applyOverrides(works, await loadOverrides(join(args.out, 'overrides.tsv')), (w) => (w.set === 'modern' ? vocabs.long : vocabs.classic), log);
+  if (applied) log(`write: ${applied} curated corrections applied (overrides.tsv)`);
+}
+
 async function stageWrite(args, vocab, http) {
   // Both sets are always written together: the one being built from the cache, the other as it is
   // published in <out> (the classic set in artworks.json, the modern one in artworks-long.json).
-  const vocabs = { classic: await loadVocabulary(join(HERE, 'vocabulary.json'), 'classic'), long: await loadVocabulary(join(HERE, 'vocabulary.json'), 'long') };
+  const vocabs = await loadVocabs();
   const { selected, candidates } = await selection(args, args.set);
   const { raw } = await addReferences(selected, candidates, { http, log });
   for (const w of selected) w.set = args.set === 'long' ? 'modern' : 'classic';
@@ -252,11 +269,23 @@ async function stageWrite(args, vocab, http) {
   Object.assign(raw, other.raw);
   const texts = new Map([...candidates.values()].map((r) => [r.id, r.provenance_text || '']));
   await addProvenance(works, raw, texts, { http, log });
+  await curate(args, works, vocabs);
   await writeOutputs(works, vocabs, { out: args.out, docs: args.docs, built: args.built, raw, log });
+}
+
+/** Rewrites every output from the published works of both sets, with the overrides applied. */
+async function stageRelabel(args) {
+  const vocabs = await loadVocabs();
+  const classic = await published(args, 'artworks.json', 'classic');
+  const modern = await published(args, 'artworks-long.json', 'modern');
+  const works = [...classic.works, ...modern.works];
+  await curate(args, works, vocabs);
+  await writeOutputs(works, vocabs, { out: args.out, docs: args.docs, built: args.built, raw: { ...classic.raw, ...modern.raw }, log });
 }
 
 async function main() {
   const args = parseArgs(process.argv);
+  if (args.stage === 'relabel') return stageRelabel(args);
   const vocab = await loadVocabulary(join(HERE, 'vocabulary.json'), args.set);
   const http = httpClient(join(args.cache), { offline: args.offline, log });
   const all = args.stage === 'all';
