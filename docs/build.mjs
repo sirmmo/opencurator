@@ -12,6 +12,8 @@ import { THEME_KINDS, GOAL_KINDS } from '../src/rules.js';
 import { DEFAULTS } from '../src/game.js';
 import { CAMPAIGN_DEFAULTS, UNITS, RESOURCES, ERA_DEFAULTS, START_DEFAULTS } from '../src/campaign-game.js';
 import { QUANTITIES } from '../src/script.js';
+import { HARMONY_KINDS } from '../src/arrange.js';
+import { SHELF_DEFAULTS } from '../src/shelf-game.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -29,6 +31,7 @@ const PAGES = [
   ['long', 'The long campaign'],
   ['multiplayer', 'Playing together'],
   ['export', 'Exporting a collection'],
+  ['shelf', 'The shelf mode'],
   ['wunderkammer', 'Wunderkammer'],
   ['roadmap', 'Roadmap'],
 ];
@@ -46,6 +49,8 @@ const GENERATED = {
   'campaign-units': () => `<div class="table"><table><thead><tr><th>Unit</th><th>Is</th></tr></thead><tbody>\n${UNITS.map(([k, d]) => `<tr><td><code>${k}</code></td><td>${esc(d)}</td></tr>`).join('\n')}\n</tbody></table></div><p>Global resources in every account: ${RESOURCES.map((r) => `<code>${r}</code>`).join(', ')}.</p>`,
   'era-defaults': () => `<p>Each rule's default: ${Object.entries(ERA_DEFAULTS).map(([k, v]) => `<code>${k}</code> = ${val(v)}`).join(', ')}.</p>`,
   'begin-defaults': () => `<p>Each key's default (a start without them takes the campaign's money, reputation and founding): ${Object.entries(START_DEFAULTS).map(([k, v]) => `<code>${k}</code> = ${val(v)}`).join(', ')}.</p>`,
+  harmonies: () => `<div class="table"><table><thead><tr><th>Kind</th><th>Needs</th><th>Recognises</th></tr></thead><tbody>\n${Object.entries(HARMONY_KINDS).map(([k, t]) => `<tr><td><code>${k}</code></td><td>${t.needs.map((n) => `<code>${n}</code>`).join(' ') || '–'}</td><td>${code(t.doc)}</td></tr>`).join('\n')}\n</tbody></table></div>`,
+  'shelf-defaults': () => `<div class="table"><table><thead><tr><th>Table</th><th>Defaults</th></tr></thead><tbody>\n${Object.entries(SHELF_DEFAULTS).map(([k, d]) => `<tr><td><code>[${k}]</code></td><td>${Object.entries(d).map(([kk, v]) => `<code>${kk}</code> = ${val(v)}`).join(', ')}</td></tr>`).join('\n')}\n</tbody></table></div>`,
   defaults: () => `<div class="table"><table><thead><tr><th>Table</th><th>Defaults</th></tr></thead><tbody>\n${Object.entries(DEFAULTS).map(([k, d]) => `<tr><td><code>[${k}]</code></td><td>${Object.entries(d).map(([kk, v]) => `<code>${kk}</code> = ${val(v)}`).join(', ')}</td></tr>`).join('\n')}\n</tbody></table></div>`,
 };
 for (const f of existsSync(join(here, 'data')) ? readdirSync(join(here, 'data')) : []) {

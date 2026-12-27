@@ -40,13 +40,22 @@ two thousand real works made by 1750.
   scripts (`.cur`), real or a randomised timeline; and, if a campaign is founded with it, the
   dealers' fair, the quick game's draft at the start of every turn. See [the campaign](https://ingmmo.com/opencurator/campaign.html).
 
+- **The shelf mode.** The other kind of game: putting things in order. Boxes of items arrive a day
+  at a time and the player shelves them in any order and groups; the arrangement scorer
+  (`src/arrange.js`) recognises runs sharing a tag (multi-valued tags too), keys in order, colour
+  gradients, mirrors and stripes, generic over the game's facets and keys, rarer tags worth more,
+  separators framing groups. Decorations, rewards, visitors with wishes, collections; seeded and
+  replayable like the rest. See [the shelf mode](https://ingmmo.com/opencurator/shelf.html) and
+  `examples/pantry/`.
+
 ## Layout
 
 | | |
 |---|---|
-| `src/` | the engine: `index.js` (`createEngine`, `createCampaign`), `engine.js` (draft, commands, taste, standings, replay), `rules.js` (scoring), `game.js` (loading a game folder), `campaign.js`, `campaign-game.js`, `script.js` (the campaign, its loading, its event and decision blocks), `simulate.js`, `simulate-campaign.js`, `table.js` (playing together from a room's log), `glassbox.js` (GlassBox, ported), `toml.js`, `params.js`, `rng.js`, `node.js` and `browser.js` (loaders) |
+| `src/` | the engine: `index.js` (`createEngine`, `createCampaign`), `engine.js` (draft, commands, taste, standings, replay), `rules.js` (scoring), `game.js` (loading a game folder), `campaign.js`, `campaign-game.js`, `script.js` (the campaign, its loading, its event and decision blocks), `simulate.js`, `simulate-campaign.js`, `table.js` (playing together from a room's log), `arrange.js` (the arrangement scorer), `shelf.js` and `shelf-game.js` (the shelf mode), `glassbox.js` (GlassBox, ported), `toml.js`, `params.js`, `rng.js`, `node.js` and `browser.js` (loaders) |
 | `tools/` | `simulate.mjs`, `check.mjs`, `dataset/` (the builder of Wunderkammer's artworks dataset), `glassbox-conformance/` (the crate itself, for the port's tests) |
 | `examples/aquarium/` | an example game with made-up fish, to show the engine is not only about paintings |
+| `examples/pantry/` | an example of the shelf mode: made-up spice jars to put in order |
 | `docs/` | the documentation site (`node build.mjs`), published by `.github/workflows/pages.yml` |
 
 ## Use
@@ -81,6 +90,7 @@ Node 22, no build step, no dependencies outside the docs and the dataset builder
 ```sh
 npm test                                       # the engine, the example, GlassBox's port
 node tools/check.mjs examples/aquarium         # load a game folder
+node tools/check.mjs examples/pantry           # a shelf game
 node tools/simulate.mjs ../wunderkammer/game --games 200 --set culture_weight=3
 node tools/simulate.mjs ../wunderkammer/game --campaign --games 20      # the campaign's strategies
 node tools/simulate.mjs ../wunderkammer/game --campaign --games 20 --fair   # the same, with the dealers' fair

@@ -10,6 +10,9 @@
 import * as E from './engine.js';
 import * as K from './campaign.js';
 import * as L from './long.js';
+import * as S from './shelf.js';
+import * as A from './arrange.js';
+import { tagLabel, colourName } from './shelf-game.js';
 
 export { loadGame, GameError, buildWorld, buildGrid, checkWorks, tasteMap, DEFAULTS } from './game.js';
 export { score, sequencePoints, matches, THEME_KINDS, GOAL_KINDS } from './rules.js';
@@ -20,10 +23,14 @@ export { PROJECTS } from './long.js';
 export { CAMPAIGN_DEFAULTS, UNITS, RESOURCES } from './campaign-game.js';
 export { QUANTITIES as CAMPAIGN_QUANTITIES, passes } from './script.js';
 export { createTable, createCampaignTable, tableFrom, follow, autoPick, campaignCommand, roomCommand, cleanName, QUICK_OPS, CAMPAIGN_OPS, LONG_OPS, MISSING_PICK, MISSING_FAIR_PICK, STORE_AT, MISSES_TO_AUTO, AUTO_STRATEGY } from './table.js';
-export const VERSION = '0.1.0';
+export { arrange, segments, buildHarmonies, tagShares, harmonyName, harmonyKey, lengthPoints, textIn, HARMONY_KINDS } from './arrange.js';
+export { ShelfError, SHELF_VERSION } from './shelf.js';
+export { loadShelf, buildShelfWorld, checkItems, SHELF_DEFAULTS, tagLabel, colourName } from './shelf-game.js';
+export const VERSION = '0.2.0';
 
 /** An engine for a loaded game. Its functions take and change a plain JSON state. */
 export function createEngine(game) {
+  if (game.mode === 'shelf') return createShelf(game);
   const C = E.context(game);
   return {
     game, world: game.world, works: C.works, deck: game.deck, context: C,
@@ -47,6 +54,45 @@ export function createEngine(game) {
     commandsOf: E.commandsOf,
     fingerprint: E.fingerprint,
     campaign: game.campaign ? createCampaign(game) : null,
+  };
+}
+
+/**
+ * A game in the shelf mode ([game] mode = "shelf"): boxes of items unpacked onto shelves, in the
+ * order and groups the player chooses, and the harmonies the arrangement scorer recognises.
+ *
+ *   const sh = createEngine(game);                 // or engineFromUrl / engineFromDir
+ *   const st = sh.newGame({ seed: 'nook-1' });
+ *   sh.apply(st, { type: 'open' });                // the first box
+ *   sh.apply(st, { type: 'put', item: st.box[0], row: 0, at: 0 });
+ *   sh.score(st).harmonies;                        // every harmony, with its points
+ */
+export function createShelf(game) {
+  const C = S.shelfContext(game);
+  const W = game.world;
+  return {
+    mode: 'shelf', game, world: W, items: C.items, works: C.items, context: C,
+    item: (id) => C.items.get(id),
+    work: (id) => C.items.get(id),
+    newGame: (opts) => S.newShelf(C, opts),
+    apply: (st, cmd) => S.apply(C, st, cmd),
+    score: (st) => S.scoreShelf(C, st),
+    preview: (st, item, row, at) => S.preview(C, st, item, row, at),
+    rows: (st) => S.rowsOf(C, st),
+    fill: (st) => S.fill(C, st),
+    widthOf: (slot) => S.widthOf(C, slot),
+    rowWidth: (row) => S.rowWidth(C, row),
+    whereIs: S.whereIs,
+    wishMet: (st, v) => S.wishMet(C, st, v),
+    collection: (id) => S.collectionItems(C, id),
+    criterion: (id) => W.harmonies.find((h) => h.id === id),
+    label: (facet, value, lang, field) => tagLabel(W, facet, value, lang, field),
+    colourName: (c, lang) => colourName(W, c, lang),
+    name: (hm, lang, show) => A.harmonyName(W.harmonies.find((h) => h.id === hm.criterion), hm, lang, { label: (f, v, l, field) => tagLabel(W, f, v, l, field), show }),
+    replay: (setup, log) => S.replayShelf(C, setup, log),
+    load: (saved) => S.replayShelf(C, saved.setup, saved.log),
+    save: S.saveShelf,
+    fingerprint: E.fingerprint,
   };
 }
 

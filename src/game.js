@@ -8,6 +8,9 @@
 //   *.gbx         GlassBox rules (mapRule...) run on the regions between rounds
 //   the works     a JSON file of artworks (`[works] file`), each with one value per facet
 //
+// `[game] mode = "shelf"` is the other kind of game: items put in order on shelves, with no floor
+// plan and no draft (src/shelf-game.js loads it, src/shelf.js plays it).
+//
 // `loadGame(read, opts)` takes a function that reads a file of the folder by name (from disk in
 // Node, by fetch in a browser) and gives back the game, checked: every error names its file and
 // the key. `opts.params` overrides parameters; `opts.works` gives the works instead of the file.
@@ -16,6 +19,7 @@ import { readParams, applyParams, substitute } from './params.js';
 import { Rules, compile, GlassBoxError } from './glassbox.js';
 import { THEME_KINDS, GOAL_KINDS } from './rules.js';
 import { loadCampaign } from './campaign-game.js';
+import { loadShelf } from './shelf-game.js';
 
 export class GameError extends Error {
   constructor(errors) {
@@ -120,6 +124,13 @@ export async function loadGame(read, opts = {}) {
     try { worksDoc = JSON.parse(await read(doc.works.file)); } catch (e) { errors.push(`${doc.works.file}: ${e.message}`); }
   }
   if (errors.length) throw new GameError(errors);
+  // The shelf mode: items put in order on shelves (src/shelf.js), no floor plan and no draft.
+  if (doc.game?.mode === 'shelf') {
+    const game = loadShelf(doc, worksDoc, params, errors);
+    if (errors.length) throw new GameError(errors.slice(0, 20).concat(errors.length > 20 ? [`... and ${errors.length - 20} more`] : []));
+    return game;
+  }
+  if (doc.game?.mode !== undefined && doc.game.mode !== 'museum') throw new GameError([`game.toml: game.mode: ${JSON.stringify(doc.game.mode)} is not a mode (museum or shelf)`]);
   const world = buildWorld(doc, worksDoc?.vocabulary || {}, bad);
   if (errors.length) throw new GameError(errors);
 

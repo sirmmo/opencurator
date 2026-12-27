@@ -1,0 +1,782 @@
+{
+ "vocabulary": {
+  "origin": [
+   {
+    "id": "india",
+    "label": {
+     "en": "India",
+     "it": "India"
+    }
+   },
+   {
+    "id": "china",
+    "label": {
+     "en": "China",
+     "it": "China"
+    }
+   },
+   {
+    "id": "mexico",
+    "label": {
+     "en": "Mexico",
+     "it": "Mexico"
+    }
+   },
+   {
+    "id": "italy",
+    "label": {
+     "en": "Italy",
+     "it": "Italy"
+    }
+   },
+   {
+    "id": "morocco",
+    "label": {
+     "en": "Morocco",
+     "it": "Morocco"
+    }
+   }
+  ],
+  "use": [
+   {
+    "id": "curry",
+    "label": "curry"
+   },
+   {
+    "id": "sweet",
+    "label": "sweet"
+   },
+   {
+    "id": "soup",
+    "label": "soup"
+   },
+   {
+    "id": "bread",
+    "label": "bread"
+   },
+   {
+    "id": "grill",
+    "label": "grill"
+   }
+  ],
+  "family": [
+   {
+    "id": "red",
+    "label": "red"
+   },
+   {
+    "id": "orange",
+    "label": "orange"
+   },
+   {
+    "id": "yellow",
+    "label": "yellow"
+   },
+   {
+    "id": "green",
+    "label": "green"
+   },
+   {
+    "id": "brown",
+    "label": "brown"
+   }
+  ]
+ },
+ "sources": {
+  "made-up": {
+   "name": "Made up for the example",
+   "licence": "CC0"
+  }
+ },
+ "works": [
+  {
+   "id": "anise",
+   "name": "Anise",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "curry"
+    ],
+    "family": "yellow"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "anise",
+    "width": 5
+   },
+   "colour": {
+    "h": 52,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "basil",
+   "name": "Basil",
+   "tags": {
+    "origin": "india",
+    "use": [
+     "curry"
+    ],
+    "family": "yellow"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "basil",
+    "width": 6
+   },
+   "colour": {
+    "h": 66,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "caraway",
+   "name": "Caraway",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "grill"
+    ],
+    "family": "green"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "caraway",
+    "width": 5
+   },
+   "colour": {
+    "h": 110,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "cardamom",
+   "name": "Cardamom",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "grill"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "cardamom",
+    "width": 6
+   },
+   "colour": {
+    "h": 21,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "chilli",
+   "name": "Chilli",
+   "tags": {
+    "origin": "india",
+    "use": [
+     "soup"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "chilli",
+    "width": 5
+   },
+   "colour": {
+    "h": 0,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "cinnamon",
+   "name": "Cinnamon",
+   "tags": {
+    "origin": "morocco",
+    "use": [
+     "grill",
+     "sweet"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "cinnamon",
+    "width": 7
+   },
+   "colour": {
+    "h": 21,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "clove",
+   "name": "Clove",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "curry",
+     "grill"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "clove",
+    "width": 5
+   },
+   "colour": {
+    "h": 38,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "coriander",
+   "name": "Coriander",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "bread",
+     "soup"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "coriander",
+    "width": 6
+   },
+   "colour": {
+    "h": 24,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "cumin",
+   "name": "Cumin",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "sweet"
+    ],
+    "family": "yellow"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "cumin",
+    "width": 7
+   },
+   "colour": {
+    "h": 57,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "dill",
+   "name": "Dill",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "bread",
+     "soup"
+    ],
+    "family": "yellow"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "dill",
+    "width": 5
+   },
+   "colour": {
+    "h": 64,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "fennel",
+   "name": "Fennel",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "soup"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 1,
+    "name": "fennel",
+    "width": 6
+   },
+   "colour": {
+    "h": 9,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "fenugreek",
+   "name": "Fenugreek",
+   "tags": {
+    "origin": "india",
+    "use": [
+     "grill",
+     "soup"
+    ],
+    "family": "green"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "fenugreek",
+    "width": 6
+   },
+   "colour": {
+    "h": 109,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "ginger",
+   "name": "Ginger",
+   "tags": {
+    "origin": "india",
+    "use": [
+     "soup"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "ginger",
+    "width": 7
+   },
+   "colour": {
+    "h": 32,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "juniper",
+   "name": "Juniper",
+   "tags": {
+    "origin": "mexico",
+    "use": [
+     "bread",
+     "soup"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 5,
+    "name": "juniper",
+    "width": 6
+   },
+   "colour": {
+    "h": 354,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "mace",
+   "name": "Mace",
+   "tags": {
+    "origin": "mexico",
+    "use": [
+     "grill"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "mace",
+    "width": 6
+   },
+   "colour": {
+    "h": 7,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "marjoram",
+   "name": "Marjoram",
+   "tags": {
+    "origin": "mexico",
+    "use": [
+     "sweet"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "marjoram",
+    "width": 6
+   },
+   "colour": {
+    "h": 359,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "mint",
+   "name": "Mint",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "bread",
+     "soup"
+    ],
+    "family": "green"
+   },
+   "keys": {
+    "heat": 1,
+    "name": "mint",
+    "width": 6
+   },
+   "colour": {
+    "h": 110,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "mustard",
+   "name": "Mustard",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "bread",
+     "sweet"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 1,
+    "name": "mustard",
+    "width": 5
+   },
+   "colour": {
+    "h": 26,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "nutmeg",
+   "name": "Nutmeg",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "curry"
+    ],
+    "family": "orange"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "nutmeg",
+    "width": 7
+   },
+   "colour": {
+    "h": 27,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "oregano",
+   "name": "Oregano",
+   "tags": {
+    "origin": "mexico",
+    "use": [
+     "sweet"
+    ],
+    "family": "orange"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "oregano",
+    "width": 7
+   },
+   "colour": {
+    "h": 31,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "paprika",
+   "name": "Paprika",
+   "tags": {
+    "origin": "morocco",
+    "use": [
+     "curry",
+     "sweet"
+    ],
+    "family": "yellow"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "paprika",
+    "width": 7
+   },
+   "colour": {
+    "h": 67,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "pepper",
+   "name": "Pepper",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "bread",
+     "curry"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "pepper",
+    "width": 7
+   },
+   "colour": {
+    "h": 30,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "rosemary",
+   "name": "Rosemary",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "sweet"
+    ],
+    "family": "green"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "rosemary",
+    "width": 5
+   },
+   "colour": {
+    "h": 109,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "saffron",
+   "name": "Saffron",
+   "tags": {
+    "origin": "morocco",
+    "use": [
+     "curry"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "saffron",
+    "width": 7
+   },
+   "colour": {
+    "h": 3,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "sage",
+   "name": "Sage",
+   "tags": {
+    "origin": "india",
+    "use": [
+     "curry",
+     "grill"
+    ],
+    "family": "orange"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "sage",
+    "width": 5
+   },
+   "colour": {
+    "h": 40,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "sesame",
+   "name": "Sesame",
+   "tags": {
+    "origin": "china",
+    "use": [
+     "grill",
+     "soup"
+    ],
+    "family": "brown"
+   },
+   "keys": {
+    "heat": 3,
+    "name": "sesame",
+    "width": 5
+   },
+   "colour": {
+    "h": 30,
+    "s": 0.2,
+    "l": 45
+   }
+  },
+  {
+   "id": "sumac",
+   "name": "Sumac",
+   "tags": {
+    "origin": "italy",
+    "use": [
+     "bread",
+     "soup"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "sumac",
+    "width": 5
+   },
+   "colour": {
+    "h": 8,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "tarragon",
+   "name": "Tarragon",
+   "tags": {
+    "origin": "mexico",
+    "use": [
+     "bread",
+     "sweet"
+    ],
+    "family": "red"
+   },
+   "keys": {
+    "heat": 4,
+    "name": "tarragon",
+    "width": 5
+   },
+   "colour": {
+    "h": 16,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "thyme",
+   "name": "Thyme",
+   "tags": {
+    "origin": "mexico",
+    "use": [
+     "grill"
+    ],
+    "family": "orange"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "thyme",
+    "width": 7
+   },
+   "colour": {
+    "h": 39,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "turmeric",
+   "name": "Turmeric",
+   "tags": {
+    "origin": "india",
+    "use": [
+     "grill",
+     "soup"
+    ],
+    "family": "yellow"
+   },
+   "keys": {
+    "heat": 1,
+    "name": "turmeric",
+    "width": 6
+   },
+   "colour": {
+    "h": 68,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "vanilla",
+   "name": "Vanilla",
+   "tags": {
+    "origin": "morocco",
+    "use": [
+     "grill",
+     "sweet"
+    ],
+    "family": "orange"
+   },
+   "keys": {
+    "heat": 1,
+    "name": "vanilla",
+    "width": 6
+   },
+   "colour": {
+    "h": 40,
+    "s": 0.6,
+    "l": 45
+   }
+  },
+  {
+   "id": "wasabi",
+   "name": "Wasabi",
+   "tags": {
+    "origin": "morocco",
+    "use": [
+     "curry",
+     "soup"
+    ],
+    "family": "orange"
+   },
+   "keys": {
+    "heat": 0,
+    "name": "wasabi",
+    "width": 6
+   },
+   "colour": {
+    "h": 29,
+    "s": 0.6,
+    "l": 45
+   }
+  }
+ ]
+}

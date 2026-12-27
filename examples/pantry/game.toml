@@ -1,0 +1,152 @@
+# An example game in the shelf mode, to show it is not only about books: a pantry of spice jars to
+# put in order on three shelves. The jars are made up (jars.json); a jar's colour is its contents'.
+[game]
+id = "pantry"
+mode = "shelf"
+name = { en = "The Pantry", it = "La dispensa" }
+
+[works]
+file = "jars.json"
+
+[[facet]]
+id = "origin"
+label = { en = "Origin", it = "Origine" }
+
+[[facet]]
+id = "use"
+label = { en = "Used in", it = "Si usa in" }
+multi = true
+
+[[facet]]
+id = "family"
+label = { en = "Colour", it = "Colore" }
+
+[[key]]
+id = "heat"
+label = { en = "Heat", it = "Piccante" }
+
+[[key]]
+id = "name"
+label = { en = "Name", it = "Nome" }
+kind = "text"
+
+[[key]]
+id = "width"
+
+[shelf]
+rows = 3
+start = 1
+width = $shelf_width
+size = "width"
+unlock = 0.7
+
+[box]
+size = 6
+clusters = 2
+cluster = ["origin", "use"]
+cluster_size = [2, 3]
+
+[[decoration]]
+id = "divider"
+name = { en = "A divider", it = "Un divisorio" }
+width = 2
+start = 2
+
+[[decoration]]
+id = "basil"
+name = { en = "A pot of basil", it = "Un vaso di basilico" }
+width = 8
+
+[[reward]]
+at = 20
+give = "basil"
+
+[visitors]
+first = 2
+every = 2
+
+[[visitor]]
+id = "baker"
+name = { en = "The baker", it = "La fornaia" }
+text = { en = "Anything for cakes?", it = "Qualcosa per i dolci?" }
+facet = "use"
+value = "sweet"
+n = 3
+gift = "basil"
+
+[[collection]]
+id = "asia"
+name = { en = "From Asia", it = "Dall'Asia" }
+where = { origin = ["india", "china"] }
+
+[[harmony]]
+id = "origin"
+kind = "group"
+facet = "origin"
+min = 2
+weight = 2
+name = { en = "From {value}", it = "Da {value}" }
+
+[[harmony]]
+id = "use"
+kind = "group"
+facet = "use"
+min = 3
+name = { en = "For {value}", it = "Per {value}" }
+
+[[harmony]]
+id = "heat"
+kind = "order"
+key = "heat"
+min = 3
+ties = true
+name = { en = "Mild to hot", it = "Dal dolce al piccante" }
+
+[[harmony]]
+id = "name"
+kind = "order"
+key = "name"
+min = 4
+name = { en = "{from} to {to}", it = "Da {from} a {to}" }
+
+[[harmony]]
+id = "hue"
+kind = "gradient"
+channel = "hue"
+min = 3
+name = { en = "From {from} to {to}", it = "Dal {from} al {to}" }
+
+[[harmony]]
+id = "mirror"
+kind = "mirror"
+facet = "family"
+min = 5
+name = { en = "A mirrored row", it = "Una fila allo specchio" }
+
+[[harmony]]
+id = "stripes"
+kind = "alternate"
+facet = "family"
+min = 4
+name = { en = "Stripes of {a} and {b}", it = "Righe di {a} e {b}" }
+
+[[colour_name]]
+from = 340
+to = 20
+name = { en = "red", it = "rosso" }
+[[colour_name]]
+from = 20
+to = 50
+name = { en = "orange", it = "arancio" }
+[[colour_name]]
+from = 50
+to = 75
+name = { en = "yellow", it = "giallo" }
+[[colour_name]]
+from = 75
+to = 170
+name = { en = "green", it = "verde" }
+[[colour_name]]
+from = 170
+to = 340
+name = { en = "blue", it = "blu" }

@@ -1,6 +1,6 @@
 {
   "name": "opencurator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An engine for museum-building games: rounds, a draft, and a floor plan of rooms where artworks' tags combine. Configured with GlassBox; measured with a simulator.",
   "type": "module",
   "license": "GPL-3.0-or-later",
